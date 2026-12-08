@@ -2,7 +2,7 @@ package proyecto.app.clientesabc.modelos;
 
 import com.google.gson.annotations.SerializedName;
 
-public class Horarios implements Cloneable{
+public class Horarios{
 
     private String id_formulario;
     private String id_solicitud;
@@ -64,9 +64,41 @@ public class Horarios implements Cloneable{
     private String sobi2;
 
     public Horarios(){}
-    @Override
-    public Object clone() throws CloneNotSupportedException {
-        return super.clone();
+    public Horarios copy() {
+        Horarios copia = new Horarios();
+
+        copia.id_formulario = this.id_formulario;
+        copia.id_solicitud = this.id_solicitud;
+        copia.moab1 = this.moab1;
+        copia.mobi1 = this.mobi1;
+        copia.diab1 = this.diab1;
+        copia.dibi1 = this.dibi1;
+        copia.miab1 = this.miab1;
+        copia.mibi1 = this.mibi1;
+        copia.doab1 = this.doab1;
+        copia.dobi1 = this.dobi1;
+        copia.frab1 = this.frab1;
+        copia.frbi1 = this.frbi1;
+        copia.saab1 = this.saab1;
+        copia.sabi1 = this.sabi1;
+        copia.soab1 = this.soab1;
+        copia.sobi1 = this.sobi1;
+        copia.moab2 = this.moab2;
+        copia.mobi2 = this.mobi2;
+        copia.diab2 = this.diab2;
+        copia.dibi2 = this.dibi2;
+        copia.miab2 = this.miab2;
+        copia.mibi2 = this.mibi2;
+        copia.doab2 = this.doab2;
+        copia.dobi2 = this.dobi2;
+        copia.frab2 = this.frab2;
+        copia.frbi2 = this.frbi2;
+        copia.saab2 = this.saab2;
+        copia.sabi2 = this.sabi2;
+        copia.soab2 = this.soab2;
+        copia.sobi2 = this.sobi2;
+
+        return copia;
     }
 
     public Horarios(String id_solicitud, String valorInicial){

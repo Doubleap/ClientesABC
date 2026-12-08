@@ -164,6 +164,9 @@ public class VerificarCodigoServidor extends AsyncTask<Void,String,String> {
             }
         }
         catch (Exception e){
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             xceptionFlag = true;
             messageFlag = e.getMessage();
             e.printStackTrace();

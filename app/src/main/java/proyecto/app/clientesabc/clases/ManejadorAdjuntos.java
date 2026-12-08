@@ -493,6 +493,15 @@ public class ManejadorAdjuntos  extends AppCompatActivity {
                         ((SolicitudAvisosEquipoFrioActivity) activity).firma = false;
                 }
             }
+            if(adjuntosSolicitud.get(rowIndex).getName().contains("AceptacionPreaprobacion")) {
+                CheckBox aceptacion_preaprobacion = (CheckBox) mapeoCamposDinamicos.get("aceptacion_preaprobacion");
+                if (aceptacion_preaprobacion != null) {
+                    aceptacion_preaprobacion.setChecked(false);
+                    aceptacion_preaprobacion.setEnabled(true);
+                    if (activity instanceof SolicitudCreditoActivity)
+                        ((SolicitudCreditoActivity) activity).firma = false;
+                }
+            }
             if(adjuntosSolicitud.get(rowIndex).getName().contains("Constancia")) {
                 CheckBox constancia = (CheckBox) mapeoCamposDinamicos.get("constancia");
                 if(constancia != null) {
@@ -804,6 +813,55 @@ public class ManejadorAdjuntos  extends AppCompatActivity {
                         if(activity instanceof SolicitudAvisosEquipoFrioActivity)
                             ((SolicitudAvisosEquipoFrioActivity) activity).firma = true;
                         aceptacion_apc.setEnabled(false);
+                    }
+                    Toasty.success(context, "Documento asociado correctamente.").show();
+                }
+                break;
+            case 120://Aceptacion de firma e preaprobacion de contrato
+                if (resultCode == RESULT_OK) {
+                    Uri uri = null;
+                    if (data != null)
+                        uri = data.getData();
+                    if (uri == null) {
+                        uri = mPhotoUri;
+                    }
+                    InputStream iStream = null;
+                    try {
+                        iStream = context.getContentResolver().openInputStream(uri);
+                        //Bitmap yourSelectedImage = BitmapFactory.decodeStream(iStream);
+                    } catch (FileNotFoundException e) {
+                        e.printStackTrace();
+                    }
+                    //Agregar al tableView del UI
+                    try {
+                        byte[] inputData = getBytes(iStream);
+                        Adjuntos nuevoAdjunto = new Adjuntos(GUID, data.getType(), data.getExtras().getString("ImageName"), inputData);
+
+                        adjuntosSolicitud.add(nuevoAdjunto);
+                        AdjuntoTableAdapter stda = new AdjuntoTableAdapter(context, adjuntosSolicitud);
+                        stda.setPaddings(10, 5, 10, 5);
+                        stda.setTextSize(10);
+                        stda.setGravity(GRAVITY_CENTER);
+                        //tb_adjuntos.getLayoutParams().height = tb_adjuntos.getLayoutParams().height+(adjuntosSolicitud.size()*(alturaFilaTableView-20));
+                        tb_adjuntos.setDataAdapter(stda);
+
+                        HorizontalScrollView hsvn = (HorizontalScrollView) mapeoCamposDinamicos.get("GaleriaAdjuntos");
+                        ManejadorAdjuntos.MostrarGaleriaAdjuntosHorizontal(hsvn, hsvn.getContext(), activity, adjuntosSolicitud, modificable, firma, tb_adjuntos, mapeoCamposDinamicos);
+                    } catch (IOException e) {
+                        e.printStackTrace();
+                    }
+                    CheckBox aceptacion_preaprobacion = (CheckBox) mapeoCamposDinamicos.get("aceptacion_preaprobacion");
+                    if(aceptacion_preaprobacion != null) {
+                        aceptacion_preaprobacion.setChecked(true);
+                        if(activity instanceof SolicitudActivity)
+                            ((SolicitudActivity) activity).firma = true;
+                        if(activity instanceof SolicitudModificacionActivity)
+                            ((SolicitudModificacionActivity) activity).firma = true;
+                        if(activity instanceof SolicitudCreditoActivity)
+                            ((SolicitudCreditoActivity) activity).firma = true;
+                        if(activity instanceof SolicitudAvisosEquipoFrioActivity)
+                            ((SolicitudAvisosEquipoFrioActivity) activity).firma = true;
+                        aceptacion_preaprobacion.setEnabled(false);
                     }
                     Toasty.success(context, "Documento asociado correctamente.").show();
                 }

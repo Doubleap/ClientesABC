@@ -95,7 +95,7 @@ public class LocacionGoogleGPSActivity {
                         mLongitudeTextView.setText(longitud);
                         Toasty.success(context, msg, Toasty.LENGTH_SHORT).show();
 
-                        if (!mLatitudeTextView.getText().equals("0") && !mLongitudeTextView.getText().equals("0")) {
+                        if (!mLatitudeTextView.getText().toString().equals("0") && !mLongitudeTextView.getText().toString().equals("0")) {
                             fusedLocationClient.removeLocationUpdates(locationCallback);
                         }
                     }

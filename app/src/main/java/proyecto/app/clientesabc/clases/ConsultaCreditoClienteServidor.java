@@ -138,6 +138,9 @@ public class ConsultaCreditoClienteServidor extends AsyncTask<Void,String,ArrayL
             }
             publishProgress("Proceso Terminado...");
         } catch (Exception e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             xceptionFlag = true;
             messageFlag = e.getMessage();
             e.printStackTrace();
@@ -201,7 +204,7 @@ public class ConsultaCreditoClienteServidor extends AsyncTask<Void,String,ArrayL
         if(xceptionFlag){
             String mensajeerror="Error al obtener datos de Credito!";
             if(messageFlag != null)
-                messageFlag.replaceAll("<br\\>","\n");
+                messageFlag = messageFlag.replace("<br\\>","\n");
             Toasty.error(context.get(),mensajeerror,Toast.LENGTH_LONG).show();
             activity.get().finish();
         }

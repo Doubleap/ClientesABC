@@ -192,7 +192,7 @@ public class ValidarIdConInspektor extends AsyncTask<Void,String,String> {
         }else {
             try {
                 try {
-                    if(mensajes != "") {
+                    if(!mensajes.equals("")) {
                         Toasty.error(context.get(), mensajes, Toast.LENGTH_LONG).show();
                         campo.setError("ID con riesgo Inspektor");
                     }else {

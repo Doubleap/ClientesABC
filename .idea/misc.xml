@@ -23,6 +23,7 @@
         <entry key="..\:/ClientesABC/app/src/main/res/drawable/spinner_underlined.xml" value="0.1995" />
         <entry key="..\:/ClientesABC/app/src/main/res/drawable/squared_orange_border.xml" value="0.1875" />
         <entry key="..\:/ClientesABC/app/src/main/res/drawable/squared_textbackground.xml" value="0.1875" />
+        <entry key="..\:/ClientesABC/app/src/main/res/drawable/table_cell.xml" value="0.2155" />
         <entry key="..\:/ClientesABC/app/src/main/res/drawable/textbackground_old.xml" value="0.195" />
         <entry key="..\:/ClientesABC/app/src/main/res/layout/acercade_dialog_layout.xml" value="0.18072916666666666" />
         <entry key="..\:/ClientesABC/app/src/main/res/layout/activity_api_config.xml" value="0.17760416666666667" />
@@ -30,7 +31,11 @@
         <entry key="..\:/ClientesABC/app/src/main/res/layout/activity_configuracion_general.xml" value="0.18541666666666667" />
         <entry key="..\:/ClientesABC/app/src/main/res/layout/activity_equipo_disponible.xml" value="0.18541666666666667" />
         <entry key="..\:/ClientesABC/app/src/main/res/layout/activity_firma.xml" value="0.2203125" />
+        <entry key="..\:/ClientesABC/app/src/main/res/layout/activity_firma_credito_preaprobado.xml" value="0.15481299816063765" />
+        <entry key="..\:/ClientesABC/app/src/main/res/layout/activity_firma_ni.xml" value="0.2630208333333333" />
+        <entry key="..\:/ClientesABC/app/src/main/res/layout/activity_firma_pa.xml" value="0.2630208333333333" />
         <entry key="..\:/ClientesABC/app/src/main/res/layout/activity_firma_tarjeta.xml" value="0.33" />
+        <entry key="..\:/ClientesABC/app/src/main/res/layout/activity_firmat4.xml" value="0.2630208333333333" />
         <entry key="..\:/ClientesABC/app/src/main/res/layout/activity_login.xml" value="0.2557291666666667" />
         <entry key="..\:/ClientesABC/app/src/main/res/layout/activity_mant_clientes.xml" value="0.20677083333333332" />
         <entry key="..\:/ClientesABC/app/src/main/res/layout/activity_monitor_equipo_frio.xml" value="0.22" />
@@ -95,6 +100,7 @@
         <entry key="..\:/ClientesABC/app/src/main/res/menu/main_drawer.xml" value="0.18125" />
         <entry key="..\:/ClientesABC/app/src/main/res/menu/main_drawer_login.xml" value="0.18125" />
         <entry key="..\:/ClientesABC/app/src/main/res/menu/main_menu.xml" value="0.18541666666666667" />
+        <entry key="..\:/ClientesABC/app/src/main/res/menu/main_search.xml" value="0.26927083333333335" />
         <entry key="..\:/ClientesABC/app/src/main/res/menu/mant_clientes_item_menu.xml" value="0.171875" />
         <entry key="..\:/ClientesABC/app/src/main/res/menu/menu_min.xml" value="0.18541666666666667" />
         <entry key="..\:/ClientesABC/app/src/main/res/menu/opciones_adjuntos.xml" value="0.18541666666666667" />

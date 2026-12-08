@@ -1,5 +1,7 @@
 package proyecto.app.clientesabc.modelos;
 
+import java.util.Arrays;
+
 public class Adjuntos {
     private String id_formulario;
     private String id_solicitud;
@@ -32,7 +34,7 @@ public class Adjuntos {
                 valorCelda = getName();
                 break;
             case 4:
-                valorCelda = getImage() != null ? getImage().toString():null;
+                valorCelda = getImage() != null ? Arrays.toString(getImage()):null;
                 break;
         }
         return valorCelda;

@@ -28,6 +28,7 @@ import java.util.TimeZone;
 import es.dmoral.toasty.Toasty;
 import okhttp3.ResponseBody;
 import proyecto.app.clientesabc.BuildConfig;
+import proyecto.app.clientesabc.actividades.SolicitudCreditoActivity;
 import proyecto.app.clientesabc.interfaces.InterfaceApi;
 import proyecto.app.clientesabc.R;
 import proyecto.app.clientesabc.VariablesGlobales;
@@ -192,6 +193,8 @@ public class ConsultaClienteAPI extends AsyncTask<Void,String,ArrayList<JsonArra
             SolicitudAvisosEquipoFrioActivity.LlenarCampos(context.get(), activity.get(), estructuras);
         else if(context.get().getClass().getSimpleName().equals("ConsultaClienteTotalActivity"))
             ConsultaClienteTotalActivity.LlenarCampos(context.get(), activity.get(), estructuras);
+        else if(context.get().getClass().getSimpleName().equals("SolicitudCreditoActivity"))
+            SolicitudCreditoActivity.LlenarCampos(context.get(), activity.get(), estructuras);
     }
     public void EnableWiFi(){
         WifiManager wifimanager = (WifiManager) context.get().getApplicationContext().getSystemService(Context.WIFI_SERVICE);

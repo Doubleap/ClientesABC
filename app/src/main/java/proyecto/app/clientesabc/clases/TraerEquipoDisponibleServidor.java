@@ -139,6 +139,9 @@ public class TraerEquipoDisponibleServidor extends AsyncTask<Void,String,ArrayLi
             }
         }
         catch (Exception e){
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             xceptionFlag = true;
             messageFlag = e.getMessage();
             e.printStackTrace();

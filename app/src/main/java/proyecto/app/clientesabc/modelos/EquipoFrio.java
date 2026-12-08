@@ -2,7 +2,7 @@ package proyecto.app.clientesabc.modelos;
 
 import com.google.gson.annotations.SerializedName;
 
-public class EquipoFrio implements Cloneable{
+public class EquipoFrio{
     @SerializedName("id")
     private String id;
     @SerializedName("VKORG")
@@ -131,9 +131,40 @@ public class EquipoFrio implements Cloneable{
         return (!this.getKunnr().trim().equals(""));
     }
 
-    @Override
-    public Object clone() throws CloneNotSupportedException {
-        return super.clone();
+    public EquipoFrio copy() {
+        EquipoFrio copia = new EquipoFrio();
+
+        copia.id = this.id;
+        copia.vkorg = this.vkorg;
+        copia.kdgrp = this.kdgrp;
+        copia.bzirk = this.bzirk;
+        copia.kunnr = this.kunnr;
+        copia.kunnr_censo = this.kunnr_censo;
+        copia.ibase = this.ibase;
+        copia.instance = this.instance;
+        copia.objecttyp = this.objecttyp;
+        copia.objnr = this.objnr;
+        copia.equnr = this.equnr;
+        copia.matnr = this.matnr;
+        copia.eqart = this.eqart;
+        copia.herst = this.herst;
+        copia.eqktx = this.eqktx;
+        copia.spras = this.spras;
+        copia.matkl = this.matkl;
+        copia.maktx = this.maktx;
+        copia.serge = this.serge;
+        copia.sernr = this.sernr;
+        copia.estado = this.estado;
+        copia.fecha_lectura = this.fecha_lectura;
+        copia.num_placa = this.num_placa;
+        copia.activo = this.activo;
+        copia.comentario = this.comentario;
+        copia.transmitido = this.transmitido;
+        copia.id_solicitud = this.id_solicitud;
+        copia.fuente = this.fuente;
+        copia.ultima_lectura = this.ultima_lectura;
+
+        return copia;
     }
 
     public String getVkorg() {

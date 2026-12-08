@@ -2,7 +2,7 @@ package proyecto.app.clientesabc.modelos;
 
 import com.google.gson.annotations.SerializedName;
 
-public class Visitas implements Cloneable{
+public class Visitas{
     private String id_formulario;
     private String id_solicitud;
     @SerializedName("W_CTE-VPTYP")
@@ -84,9 +84,36 @@ public class Visitas implements Cloneable{
         this.fcalid = fcalid;
     }
 
-    @Override
-    public Object clone() throws CloneNotSupportedException {
-        return super.clone();
+    public Visitas copy() {
+        Visitas copia = new Visitas();
+
+        copia.id_formulario = this.id_formulario;
+        copia.id_solicitud = this.id_solicitud;
+        copia.vptyp = this.vptyp;
+        copia.kvgr4 = this.kvgr4;
+        copia.ruta = this.ruta;
+        copia.lun_de = this.lun_de;
+        copia.lun_a = this.lun_a;
+        copia.mar_de = this.mar_de;
+        copia.mar_a = this.mar_a;
+        copia.mier_de = this.mier_de;
+        copia.mier_a = this.mier_a;
+        copia.jue_de = this.jue_de;
+        copia.jue_a = this.jue_a;
+        copia.vie_de = this.vie_de;
+        copia.vie_a = this.vie_a;
+        copia.sab_de = this.sab_de;
+        copia.sab_a = this.sab_a;
+        copia.dom_de = this.dom_de;
+        copia.dom_a = this.dom_a;
+        copia.f_ini = this.f_ini;
+        copia.f_fin = this.f_fin;
+        copia.f_frec = this.f_frec;
+        copia.f_ico = this.f_ico;
+        copia.f_fco = this.f_fco;
+        copia.fcalid = this.fcalid;
+
+        return copia;
     }
 
     public String getId_formulario() {

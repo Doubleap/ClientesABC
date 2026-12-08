@@ -133,7 +133,7 @@ public class LocacionGPSActivity {
                 Toasty.success(context, msg, Toasty.LENGTH_SHORT).show();
                 // You can now create a LatLng Object for use with maps
                 //LatLng latLng = new LatLng(location.getLatitude(), location.getLongitude());
-                if(!mLatitudeTextView.getText().equals("0") && !mLongitudeTextView.getText().equals("0")) {
+                if(!mLatitudeTextView.getText().toString().equals("0") && !mLongitudeTextView.getText().toString().equals("0")) {
                     locationManager.removeUpdates(this);
                 }
             }

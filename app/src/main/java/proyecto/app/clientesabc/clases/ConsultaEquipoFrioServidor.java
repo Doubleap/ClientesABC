@@ -155,6 +155,9 @@ public class ConsultaEquipoFrioServidor extends AsyncTask<Void,String,ArrayList<
             }
         }
         catch (Exception e){
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             xceptionFlag = true;
             messageFlag = e.getMessage();
             e.printStackTrace();

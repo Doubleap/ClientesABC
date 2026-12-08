@@ -317,6 +317,9 @@ public class SincronizacionServidor extends AsyncTask<Void,String,Void> {
             }
         }
         catch (Exception e){
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             xceptionFlag = true;
             messageFlag = e.getMessage();
             e.printStackTrace();

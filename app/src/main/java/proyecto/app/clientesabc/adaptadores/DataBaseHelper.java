@@ -98,7 +98,13 @@ public class DataBaseHelper extends SQLiteOpenHelper {
         //existente.delete();
         //copyDataBase();
     }
-
+    public void debugDatabase(String origen) {
+        Log.d("SQLITE_DEBUG",
+                origen +
+                        " helper=" + System.identityHashCode(this) +
+                        " db=" + System.identityHashCode(mDataBase) +
+                        " path=" + mDataBase.getPath());
+    }
     public void updateDataBase() throws IOException {
         backUpDataBase();
         File dbFile = new File(DB_PATH + DB_NAME);
@@ -354,10 +360,36 @@ public class DataBaseHelper extends SQLiteOpenHelper {
                             " FROM SAPDClientes ";
                     if(usaMonitor)
                         query += " LEFT JOIN VistaMonitorEquipoFrio v ON (v.codigo_cliente = SapDCLIENTES.KUNNR)";
-
-                        query += " LEFT JOIN creditosPreaprobados cp ON (cp.codigo_cliente = SapDCLIENTES.KUNNR)";
+                    boolean habilita_credito_preaprobado = mContext.getResources().getBoolean(R.bool.habilita_credito_preaprobado);
+                    if(habilita_credito_preaprobado)
+                        query += " LEFT JOIN loc_creditos_preaprobados cp ON (cp.codigo_cliente = SapDCLIENTES.KUNNR AND cp.estado = 'Pendiente')";
                     break;
             }
+
+
+           /* Log.d("GET_CLIENTES", "DB path = " + mDataBase.getPath());
+
+            Cursor debug = mDataBase.rawQuery(
+                    "SELECT codigo_cliente, estado, cupo " +
+                            "FROM loc_creditos_preaprobados " +
+                            "WHERE codigo_cliente = ?",
+                    new String[]{"1224344520"}
+            );
+
+            if (debug.moveToFirst()) {
+                Log.d("GET_CLIENTES",
+                        "ANTES QUERY -> codigo=" +
+                                debug.getString(debug.getColumnIndexOrThrow("codigo_cliente")) +
+                                ", estado=" +
+                                debug.getString(debug.getColumnIndexOrThrow("estado")) +
+                                ", cupo=" +
+                                debug.getString(debug.getColumnIndexOrThrow("cupo")));
+            } else {
+                Log.d("GET_CLIENTES", "NO ENCONTRADO");
+            }
+
+            debug.close();*/
+
 
             Cursor cursor = mDataBase.rawQuery(query, null);
             int idxCupo = cursor.getColumnIndex("cupo");
@@ -382,7 +414,7 @@ public class DataBaseHelper extends SQLiteOpenHelper {
                 HashMap<String, String> user = new HashMap<>();
 
                 if(idxCupo != -1)
-                    user.put("cupo", getCursorString(cursor, idxCupo));
+                    user.put("cupo", String.valueOf(cursor.getDouble(idxCupo)).equals("0.0")?"":String.valueOf(cursor.getDouble(idxCupo)));
                 user.put("codigo", getCursorString(cursor, idxCodigo));
                 user.put("nombre", getCursorString(cursor, idxNombre));
                 user.put("razonSocial", getCursorString(cursor, idxRazonSocial));
@@ -1706,7 +1738,7 @@ public class DataBaseHelper extends SQLiteOpenHelper {
 
         try {
             //SQLiteDatabase db = this.getReadableDatabase();
-            Cursor cursor = mDataBase.rawQuery(selectQuery + filtros, null);//selectQuery,selectedArguments
+            Cursor cursor = mDataBase.rawQuery(selectQuery + filtros, null);//sfiltros = {StringBuilder@24470} " AND  route = 'BNRP01' AND trim(vkorg) = '0428'"electQuery,selectedArguments
             HashMap<String,String> seleccione = new HashMap<>();
             seleccione.put("id","");
             seleccione.put("descripcion","Seleccione...");
@@ -2221,6 +2253,9 @@ public class DataBaseHelper extends SQLiteOpenHelper {
                     break;
                 case "Z001":
                     areactrlcred = "Z661";
+                    break;
+                case "F428":
+                    areactrlcred = "CCCO";
                     break;
             }
             PreferenceManager.getDefaultSharedPreferences(mContext).edit().putString("W_CTE_AREACREDITO", areactrlcred ).apply();
@@ -2738,7 +2773,8 @@ public class DataBaseHelper extends SQLiteOpenHelper {
             ef.setSpras(cursor.getString(cursor.getColumnIndex("SPRAS")).trim());
             ef.setMatkl(cursor.getString(cursor.getColumnIndex("MATKL")).trim());
             ef.setSerge(cursor.getString(cursor.getColumnIndex("SERGE")).trim());
-            ef.setSernr(cursor.getString(cursor.getColumnIndex("SERNR")).trim());
+            if(cursor.getColumnIndex("SERNR")>-1)
+                ef.setSernr(cursor.getString(cursor.getColumnIndex("SERNR")).trim());
 
             equiposFriosList.add(ef);
         }
@@ -2757,7 +2793,7 @@ public class DataBaseHelper extends SQLiteOpenHelper {
         }
         Cursor cursor = mDataBase.rawQuery(query,new String[]{id_cliente, id_equipo});
 
-        if((cursor == null) || (cursor.getCount() == 0)){
+        if((cursor == null) || (cursor.getCount() == 0)  && (!PreferenceManager.getDefaultSharedPreferences(mContext).getString("W_CTE_BUKRS","").equals("1661") && !PreferenceManager.getDefaultSharedPreferences(mContext).getString("W_CTE_BUKRS","").equals("Z001"))){
             query = "SELECT * FROM sapDBaseInstalada WHERE KUNNR = ? AND  ltrim(trim(SERNR),'0') = ?";
             cursor = mDataBase.rawQuery(query,new String[]{id_cliente, id_equipo});
         }
@@ -2779,7 +2815,8 @@ public class DataBaseHelper extends SQLiteOpenHelper {
             ef.setSpras(cursor.getString(cursor.getColumnIndex("SPRAS")).trim());
             ef.setMatkl(cursor.getString(cursor.getColumnIndex("MATKL")).trim());
             ef.setSerge(cursor.getString(cursor.getColumnIndex("SERGE")).trim());
-            ef.setSernr(cursor.getString(cursor.getColumnIndex("SERNR")).trim());
+            if(cursor.getColumnIndex("SERNR") > -1)
+                ef.setSernr(cursor.getString(cursor.getColumnIndex("SERNR")).trim());
         }
         cursor.close();
         return  ef;
@@ -2816,7 +2853,7 @@ public class DataBaseHelper extends SQLiteOpenHelper {
                 "WHERE b.SERGE = ?  AND p2.num_placa IS NULL";
         Cursor cursor = mDataBase.rawQuery(query,new String[]{num_placa});
 
-        if((cursor == null) || (cursor.getCount() == 0)){
+        if((cursor == null) || (cursor.getCount() == 0)   && (!PreferenceManager.getDefaultSharedPreferences(mContext).getString("W_CTE_BUKRS","").equals("1661") && !PreferenceManager.getDefaultSharedPreferences(mContext).getString("W_CTE_BUKRS","").equals("Z001"))){
             query = "SELECT b.*, c.* FROM sapDBaseInstalada b " +
                     "LEFT JOIN CensoEquipoFrio c ON (b.kunnr = c.kunnr_censo AND c.activo = 1 AND b.serge = c.num_placa) " +
                     "LEFT OUTER JOIN CensoEquipoFrio p2 ON (b.serge = p2.num_placa AND " +
@@ -2866,7 +2903,7 @@ public class DataBaseHelper extends SQLiteOpenHelper {
                 ef.setMatkl(cursor.getString(cursor.getColumnIndex("MATKL")).trim());
             if(cursor.getString(cursor.getColumnIndex("SERGE")) !=  null)
                 ef.setSerge(cursor.getString(cursor.getColumnIndex("SERGE")).trim());
-            if(cursor.getString(cursor.getColumnIndex("SERNR")) !=  null)
+            if(cursor.getColumnIndex("SERNR") > -1 && cursor.getString(cursor.getColumnIndex("SERNR")) !=  null)
                 ef.setSernr(cursor.getString(cursor.getColumnIndex("SERNR")).trim());
             if(cursor.getString(cursor.getColumnIndex("estado")) !=  null)
                 ef.setEstado(cursor.getString(cursor.getColumnIndex("estado")).trim());
@@ -3115,7 +3152,7 @@ public class DataBaseHelper extends SQLiteOpenHelper {
                 modalidadVenta = cursor.getString(cursor.getColumnIndex("modalidad_venta"));
             }
 
-            if (modalidadVenta == "") {
+            if (modalidadVenta.equals("")) {
                 cursor = mDataBase.rawQuery("select case when ind_digital = 0 OR ind_digital IS NULL then mod_venta else mod_venta_digital END as modalidad_venta FROM loc_modvta_x_uo_tipvis WHERE agencia = ? AND tipo_visita = ?", new String[]{"*", tipo_visita});
                 if (cursor.moveToNext()) {
                     modalidadVenta = cursor.getString(cursor.getColumnIndex("modalidad_venta"));
@@ -3342,7 +3379,7 @@ public class DataBaseHelper extends SQLiteOpenHelper {
         HashMap<String,String> registro_canales = new HashMap<>();
         String tablaOrigen = "cat_ztsdvto_00186";
         String flitroSubGrupo = "";
-        if(valores[1] != null && valores[1] != "")
+        if(valores[1] != null && !valores[1].equals(""))
             flitroSubGrupo = " AND trim(zid_subgrupo) = '" + valores[1].trim() + "'";
 
         StringBuilder sql_encuesta = new StringBuilder("select zid_result from "+tablaOrigen+" p where trim(zid_grupo) = '" + valores[0].trim() + "'"+flitroSubGrupo);
@@ -3391,11 +3428,10 @@ public class DataBaseHelper extends SQLiteOpenHelper {
         String query = "select vwerks FROM EX_T_RUTAS_VP WHERE bzirk = ? AND vptyp = ?";
         ArrayList<HashMap<String, String>> preguntasList = new ArrayList<>();
         Cursor micursor = mDataBase.rawQuery(query,new String[]{bzirk,"ZDD"});
-        while (micursor.moveToNext()){
+        if (micursor.moveToNext()){
             HashMap<String, String> user = new HashMap<>();
             user.put("VWERK", micursor.getString(0).trim());
             preguntasList.add(user);
-            break;
         }
         if(preguntasList.size() == 0){
             Cursor micursorZat = mDataBase.rawQuery(query,new String[]{bzirk,"ZAT"});
@@ -3409,22 +3445,20 @@ public class DataBaseHelper extends SQLiteOpenHelper {
         if(preguntasList.size() == 0){//Con el VP de la  ruta sincronizada
             query = "select vwerks FROM EX_T_RUTAS_VP WHERE bzirk = ? AND vptyp = ?";
             Cursor micursorZat = mDataBase.rawQuery(query,new String[]{bzirk,PreferenceManager.getDefaultSharedPreferences(mContext).getString("W_CTE_TIPORUTA", "")});
-            while (micursorZat.moveToNext()){
+            if (micursorZat.moveToNext()){
                 HashMap<String, String> user = new HashMap<>();
                 user.put("VWERK", micursorZat.getString(0).trim());
                 preguntasList.add(user);
-                break;
             }
         }
         // lo mas general posible para no depender de un tipo de visita especifico para la informacion
         if(preguntasList.size() == 0){
             query = "select vwerks FROM EX_T_RUTAS_VP WHERE bzirk = ? AND vwerks IS NOT NULL AND vwerks != ''";
             Cursor micursorZat = mDataBase.rawQuery(query,new String[]{bzirk});
-            while (micursorZat.moveToNext()){
+            if (micursorZat.moveToNext()){
                 HashMap<String, String> user = new HashMap<>();
                 user.put("VWERK", micursorZat.getString(0).trim());
                 preguntasList.add(user);
-                break;
             }
         }
         micursor.close();
@@ -3437,13 +3471,12 @@ public class DataBaseHelper extends SQLiteOpenHelper {
                 " WHERE a.zcanal = ? AND a.vkorg = ?";
         ArrayList<HashMap<String, String>> valoresList = new ArrayList<>();
         Cursor micursor = mDataBase.rawQuery(query,new String[]{zcanal,PreferenceManager.getDefaultSharedPreferences(mContext).getString("CONFIG_ORGVENTAS",VariablesGlobales.getOrgvta())});
-        while (micursor.moveToNext()){
+        if (micursor.moveToNext()){
             HashMap<String, String> user = new HashMap<>();
             user.put("ztpocanal", micursor.getString(0).trim());
             user.put("zgpocanal", micursor.getString(1).trim());
             user.put("gec", micursor.getString(2).trim());
             valoresList.add(user);
-            break;
         }
         micursor.close();
         return  valoresList;
@@ -4230,7 +4263,7 @@ public class DataBaseHelper extends SQLiteOpenHelper {
     public boolean ExistenFormulariosCredito() {
         int valor = 0;
         try {
-            Cursor cursor = mDataBase.rawQuery("select count(*) as cantidad FROM flujo WHERE ind_credito = ? and activo = 1", new String[]{"1"});
+            Cursor cursor = mDataBase.rawQuery("select count(*) as cantidad FROM flujo WHERE ind_credito = ? and activo = 1 and id_form <> 113", new String[]{"1"});
             if (cursor.moveToNext()) {
                 valor = cursor.getInt(cursor.getColumnIndex("cantidad"));
             }
@@ -4377,7 +4410,7 @@ public class DataBaseHelper extends SQLiteOpenHelper {
             if (cursor.moveToNext()) {
                 valor = cursor.getInt(cursor.getColumnIndex("cantidad"));
             }
-            if((cursor == null) || valor == 0){
+            if((cursor == null) || valor == 0   && (!PreferenceManager.getDefaultSharedPreferences(mContext).getString("W_CTE_BUKRS","").equals("1661") && !PreferenceManager.getDefaultSharedPreferences(mContext).getString("W_CTE_BUKRS","").equals("Z001"))){
                 cursor = mDataBase.rawQuery("select count(*) as cantidad FROM SapDBaseInstalada WHERE (ltrim(SERNR, '0') = ? OR SERNR = ?)", new String[]{num_equipo});
                 if (cursor.moveToNext()) {
                     valor = cursor.getInt(cursor.getColumnIndex("cantidad"));
@@ -4401,7 +4434,7 @@ public class DataBaseHelper extends SQLiteOpenHelper {
                 valor = cursor.getInt(cursor.getColumnIndex("cantidad"));
             }
             //Si no encuentra con la lectura de la placa que es lo normal, encontrar con la lectura de la serie de IMBERA del equipo frio
-            if(valor == 0){
+            if(valor == 0  && (!PreferenceManager.getDefaultSharedPreferences(mContext).getString("W_CTE_BUKRS","").equals("1661") && !PreferenceManager.getDefaultSharedPreferences(mContext).getString("W_CTE_BUKRS","").equals("Z001"))){
                 cursor = mDataBase.rawQuery("select count(*) as cantidad FROM SapDBaseInstalada WHERE KUNNR = ? AND (ltrim(SERNR, '0') = ? OR SERNR = ?)", new String[]{cliente,num_equipo,num_equipo});
                 if (cursor.moveToNext()) {
                     valor = cursor.getInt(cursor.getColumnIndex("cantidad"));
@@ -5116,4 +5149,5 @@ public class DataBaseHelper extends SQLiteOpenHelper {
         cursor.close();
         return paths;
     }
+
 }

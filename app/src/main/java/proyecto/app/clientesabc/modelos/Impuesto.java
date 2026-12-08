@@ -2,7 +2,7 @@ package proyecto.app.clientesabc.modelos;
 
 import com.google.gson.annotations.SerializedName;
 
-public class Impuesto implements Cloneable{
+public class Impuesto{
     private String id_impuestos;
     private String id_solicitud;
     private String id_formulario;
@@ -113,8 +113,17 @@ public class Impuesto implements Cloneable{
         return (!this.getTatyp().trim().equals("") && !this.getTaxkd().trim().equals(""));
     }
 
-    @Override
-    public Object clone() throws CloneNotSupportedException {
-        return super.clone();
+    public Impuesto copy() {
+        Impuesto copia = new Impuesto();
+
+        copia.id_impuestos = this.id_impuestos;
+        copia.id_solicitud = this.id_solicitud;
+        copia.id_formulario = this.id_formulario;
+        copia.tatyp = this.tatyp;
+        copia.vtext = this.vtext;
+        copia.taxkd = this.taxkd;
+        copia.vtext2 = this.vtext2;
+
+        return copia;
     }
 }

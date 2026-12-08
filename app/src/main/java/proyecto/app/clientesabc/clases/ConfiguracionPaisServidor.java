@@ -146,6 +146,9 @@ public class ConfiguracionPaisServidor extends AsyncTask<Void,String,ArrayList<J
             }
         }
         catch (Exception e){
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             xceptionFlag = true;
             messageFlag = e.getMessage();
             e.printStackTrace();

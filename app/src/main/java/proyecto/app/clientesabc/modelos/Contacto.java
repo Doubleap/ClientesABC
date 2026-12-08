@@ -2,7 +2,7 @@ package proyecto.app.clientesabc.modelos;
 
 import com.google.gson.annotations.SerializedName;
 
-public class Contacto implements Cloneable{
+public class Contacto{
    private String id;
    private String id_solicitud;
    private String id_formulario;
@@ -191,9 +191,25 @@ public class Contacto implements Cloneable{
         return (!this.getName1().trim().equals("") && !this.getNamev().trim().equals("") && !this.getTelf1().trim().equals("")  && !this.getPafkt().trim().equals("")  && !this.getCountry().trim().equals(""));
     }
 
-    @Override
-    public Object clone() throws CloneNotSupportedException {
-        return super.clone();
+    public Contacto copy() {
+        Contacto copia = new Contacto();
+
+        copia.id = this.id;
+        copia.id_solicitud = this.id_solicitud;
+        copia.id_formulario = this.id_formulario;
+        copia.name1 = this.name1;
+        copia.namev = this.namev;
+        copia.telf1 = this.telf1;
+        copia.pafkt = this.pafkt;
+        copia.gbdat = this.gbdat;
+        copia.street = this.street;
+        copia.house_num1 = this.house_num1;
+        copia.country = this.country;
+        copia.datatype = this.datatype;
+        copia.numeric_precision = this.numeric_precision;
+        copia.maxlength = this.maxlength;
+
+        return copia;
     }
 
     public String getId() {

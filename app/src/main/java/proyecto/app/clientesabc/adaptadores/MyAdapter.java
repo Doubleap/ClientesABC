@@ -36,10 +36,12 @@ import java.util.Date;
 import java.util.HashMap;
 
 import proyecto.app.clientesabc.R;
+import proyecto.app.clientesabc.VariablesGlobales;
 import proyecto.app.clientesabc.actividades.SolicitudActivity;
 import proyecto.app.clientesabc.actividades.SolicitudAvisosEquipoFrioActivity;
 import proyecto.app.clientesabc.actividades.SolicitudCreditoActivity;
 import proyecto.app.clientesabc.actividades.SolicitudModificacionActivity;
+import proyecto.app.clientesabc.clases.ActualizarPreAprobacionServidor;
 import proyecto.app.clientesabc.clases.TransmisionAPI;
 import proyecto.app.clientesabc.clases.TransmisionServidor;
 
@@ -265,6 +267,7 @@ public class MyAdapter extends RecyclerView.Adapter<MyAdapter.MyViewHolder> impl
                     item.setVisible(false);
                 }
                 //adding click listener
+
                 popup.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
                     @Override
                     public boolean onMenuItemClick(MenuItem item) {
@@ -302,6 +305,18 @@ public class MyAdapter extends RecyclerView.Adapter<MyAdapter.MyViewHolder> impl
                                 db.EliminarSolicitud(formListFiltered.get(position).get("id_solicitud").trim());
                                 if(formListFiltered.get(position).get("id_preformulario") != null && !formListFiltered.get(position).get("id_preformulario").isEmpty()){
                                     db.CambiarEstadoSolicitudPorIdform(formListFiltered.get(position).get("id_preformulario").trim(),"Preventa");
+                                }
+                                if(formListFiltered.get(position).get("tipform").trim().equals("113")){
+                                    String bukrs = PreferenceManager.getDefaultSharedPreferences(context).getString("CONFIG_SOCIEDAD", VariablesGlobales.getSociedad());
+                                    WeakReference<Context> weakRefs1 = new WeakReference<Context>(context);
+                                    WeakReference<Activity> weakRefAs1 = new WeakReference<Activity>((Activity) context);
+                                    if (PreferenceManager.getDefaultSharedPreferences(context).getString("tipo_conexion", "").equals("api")) {
+                                        ActualizarPreAprobacionServidor r = new ActualizarPreAprobacionServidor(weakRefs1, weakRefAs1, bukrs, formListFiltered.get(position).get("codigo").trim(), "Pendiente", "",db.getWritableDatabase());
+                                        r.execute();
+                                    } else {
+                                        ActualizarPreAprobacionServidor r = new ActualizarPreAprobacionServidor(weakRefs1, weakRefAs1, bukrs, formListFiltered.get(position).get("codigo").trim(), "Pendiente", "",db.getWritableDatabase());
+                                        r.execute();
+                                    }
                                 }
                                 intent = activity.getIntent();
                                 intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);

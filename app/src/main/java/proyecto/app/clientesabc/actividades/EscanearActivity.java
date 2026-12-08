@@ -119,8 +119,6 @@ public class EscanearActivity extends AppCompatActivity implements ZXingScannerV
             char c = (char) (keysArray[j] ^ ((char) (raw[i])));
             if((c+"").matches("^[a-zA-Z0-9]*$")){
                 d += c;
-            }else{
-                d += c;
             }
             j ++;
         }

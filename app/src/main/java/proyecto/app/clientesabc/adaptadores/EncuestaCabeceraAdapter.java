@@ -244,7 +244,7 @@ public class EncuestaCabeceraAdapter extends RecyclerView.Adapter<EncuestaCabece
 
                     //Justo antes de guardar, SI NO TIENE LAS COORDENADAS, preguntar si realmente quiere realizar el regsitro del censo SIN coordendas
 
-                    if(latitude.equals(0) && longitude.equals(0)){
+                    if(latitude.equals(0.0) && longitude.equals(0.0)){
                         AlertDialog.Builder builder = new AlertDialog.Builder(context);
                         builder.setIcon(R.drawable.icon_info_title);
                         builder.setTitle("Confirmación");

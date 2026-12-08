@@ -1,5 +1,5 @@
 apply plugin: 'com.android.application'
-
+def googlePlacesApiKey = project.findProperty("GOOGLE_PLACES_API_KEY") ?: ""
 android {
     signingConfigs {
         debug {
@@ -13,14 +13,15 @@ android {
     compileOptions.encoding "UTF-8"
     compileSdkVersion 34
     defaultConfig {
-        applicationId "proyecto.app.clientesabc"
+        applicationId "clientesabc.app.distribuidores"
         minSdkVersion 26
         targetSdkVersion 34
-        versionCode 38
-        versionName "4.1.1"
+        versionCode 40
+        versionName "4.1.2"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField "java.util.Date", "BuildDate", "new java.util.Date(" + System.currentTimeMillis() + "L)"
         signingConfig signingConfigs.debug
+        buildConfigField "String", "GOOGLE_PLACES_API_KEY", "\"${googlePlacesApiKey}\""
     }
     buildTypes {
         debug {

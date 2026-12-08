@@ -218,6 +218,9 @@ public class ActualizacionServidor extends AsyncTask<Void,String,Void> {
             messageFlag = e.getMessage();
             e.printStackTrace();
         }catch (Exception e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             xceptionFlag = true;
             messageFlag = e.getMessage();
             e.printStackTrace();

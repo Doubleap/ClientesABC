@@ -1,5 +1,7 @@
 package proyecto.app.clientesabc.actividades;
 
+import static android.app.Activity.RESULT_OK;
+
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.Dialog;
@@ -32,7 +34,10 @@ import androidx.recyclerview.widget.DividerItemDecoration;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import android.os.Handler;
+import android.os.Looper;
 import android.preference.PreferenceManager;
+import android.text.TextUtils;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -151,7 +156,7 @@ public class MantClienteActivity extends AppCompatActivity {
         fab.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                if(db.UsaIndirectos()) {
+                if(usaIndirectos) {
                     mostrarDialogoSeleccionTipoCliente(MantClienteActivity.this, VariablesGlobales.getSociedad());
                 }else {
                     view.setEnabled(false);
@@ -268,7 +273,72 @@ public class MantClienteActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+
+        long t0 = System.currentTimeMillis();
+        // =========================================================
+        // RECARGAR DATOS DESDE SQLITE
+        // =========================================================
+        ArrayList<HashMap<String, String>> clientList = db.getClientes();
+
+        Log.d("REFRESH", "Clientes cargados: " + clientList.size());
+
+        HashMap<String, ResumenCliente> resumenMap =
+                db.getResumenCensoEquipoFrioPorCliente();
+
+        ArrayList<EncuestaCabecera> encuestaCabecerasTemp =
+                db.getEncuestasCabecera("");
+
+        HashMap<String, ResumenEncuestaCliente> resumenEncuestaMap =
+                db.getResumenEncuestasPorCliente(
+                        clientList,
+                        encuestaCabecerasTemp
+                );
+
+        boolean usaMonitorEquipoFrio = db.UsaMonitorEquipoFrio();
+        boolean usaIndirectos = db.UsaIndirectos();
+
+        // =========================================================
+        // ACTUALIZAR EL ADAPTER EXISTENTE
+        // =========================================================
+        if (mAdapter != null) {
+
+            mAdapter.actualizarDatos(
+                    clientList,
+                    resumenMap,
+                    encuestaCabecerasTemp,
+                    resumenEncuestaMap,
+                    usaIndirectos,
+                    usaMonitorEquipoFrio
+            );
+
+        }
+
+        // =========================================================
+        // HABILITAR FAB
+        // =========================================================
+
+        FloatingActionButton fab = findViewById(R.id.fabBtn);
+
+        if (fab != null) {
+            fab.setEnabled(true);
+        }
+
+        // =========================================================
+        // ACTUALIZAR DIALOG DE ENCUESTAS
+        // =========================================================
+
+        actualizarEncuestaDialog();
+
+
+        Log.d(
+                "REFRESH",
+                "onResume terminado en "
+                        + (System.currentTimeMillis() - t0)
+                        + " ms"
+        );
+        /*
         RecyclerView rv = findViewById(R.id.user_list);
+        //DataBaseHelper helper = new DataBaseHelper(this);
         ArrayList<HashMap<String, String>> clientList = db.getClientes();
         HashMap<String, ResumenCliente> resumenMap = db.getResumenCensoEquipoFrioPorCliente();
         ArrayList<EncuestaCabecera> encuestaCabecerasTemp = db.getEncuestasCabecera("");
@@ -278,7 +348,7 @@ public class MantClienteActivity extends AppCompatActivity {
         );
         final boolean usaMonitorEquipoFrio = db.UsaMonitorEquipoFrio();
         final boolean usaIndirectos = db.UsaIndirectos();
-        mAdapter = new MyAdapter(clientList, resumenMap, encuestaCabecerasTemp, resumenEncuestaMap,usaIndirectos,usaMonitorEquipoFrio);
+        //mAdapter = new MyAdapter(clientList, resumenMap, encuestaCabecerasTemp, resumenEncuestaMap, usaIndirectos, usaMonitorEquipoFrio);
         //mAdapter = new MyAdapter(clientList);
         rv.setLayoutManager(new LinearLayoutManager(this));
         rv.setAdapter(mAdapter);
@@ -291,6 +361,8 @@ public class MantClienteActivity extends AppCompatActivity {
         if (searchView != null && searchView.getQuery() != null) {
             mAdapter.getFilter().filter(searchView.getQuery());
         }
+
+         */
     }
 
     @Override
@@ -358,12 +430,55 @@ public class MantClienteActivity extends AppCompatActivity {
         // Constructor de Adaptador HashMap
         private MyAdapter(Object myDataset, HashMap<String, ResumenCliente> resumenMap, ArrayList<EncuestaCabecera> encuestasMap, HashMap<String, ResumenEncuestaCliente> resumenEncuestaMap, boolean usaIndirectos, boolean usaMonitorEquipoFrio) {
             mDataset = (ArrayList<HashMap<String, String>>) myDataset;
+            formListFiltered = new ArrayList<>(mDataset);
+            //mDataset = (ArrayList<HashMap<String, String>>) myDataset;
             this.resumenMap = resumenMap;
             this.encuestasMap = encuestasMap;
             this.resumenEncuestaMap = resumenEncuestaMap;
             this.usaIndirectos = usaIndirectos;
             this.usaMonitorEquipoFrio = usaMonitorEquipoFrio;
-            formListFiltered = mDataset;
+            //formListFiltered = mDataset;
+        }
+
+        public void actualizarDatos(
+                ArrayList<HashMap<String, String>> clientList,
+                HashMap<String, ResumenCliente> resumenMap,
+                ArrayList<EncuestaCabecera> encuestasMap,
+                HashMap<String, ResumenEncuestaCliente> resumenEncuestaMap,
+                boolean usaIndirectos,
+                boolean usaMonitorEquipoFrio) {
+
+            // Actualizar dataset principal
+            mDataset.clear();
+            mDataset.addAll(clientList);
+
+            // Actualizar información adicional
+            this.resumenMap = resumenMap;
+            this.encuestasMap = encuestasMap;
+            this.resumenEncuestaMap = resumenEncuestaMap;
+            this.usaIndirectos = usaIndirectos;
+            this.usaMonitorEquipoFrio = usaMonitorEquipoFrio;
+
+            // Recuperar la búsqueda actual
+            String query = "";
+
+            if (searchView != null && searchView.getQuery() != null) {
+                query = searchView.getQuery().toString();
+            }
+
+            // Si no hay búsqueda, mostrar todos
+            if (query.trim().isEmpty()) {
+
+                formListFiltered.clear();
+                formListFiltered.addAll(mDataset);
+
+                notifyDataSetChanged();
+
+            } else {
+
+                // Si hay búsqueda, volver a aplicar el filtro
+                getFilter().filter(query);
+            }
         }
 
         // Crear nuevas Views
@@ -378,6 +493,18 @@ public class MantClienteActivity extends AppCompatActivity {
         // Reemplazar el contenido del View. Para ListView se llama solo, pero para RecyclerView hay que llamar al setLayoutManager
         @Override
         public void onBindViewHolder(@NonNull final MyViewHolder holder, int position) {
+            if (holder.getBindingAdapterPosition() == RecyclerView.NO_POSITION) {
+                return;
+            }
+
+            int pos = holder.getBindingAdapterPosition();
+
+            if (pos < 0 || pos >= formListFiltered.size()) {
+                return;
+            }
+
+            HashMap<String,String> cliente = formListFiltered.get(pos);
+
             long t0 = System.currentTimeMillis();
             ColorStateList colorStateListOk = new ColorStateList(
                     new int[][]{
@@ -431,16 +558,16 @@ public class MantClienteActivity extends AppCompatActivity {
             // - Reemplazar aqui cualquier contenido dinamico dependiendo de algun valor de l dataset creado y o el contenido del dataset
 
             TextView codigo = holder.listView.findViewById(R.id.textViewHead);
-            codigo.setText(formListFiltered.get(position).get("codigo") == null?"":formListFiltered.get(position).get("codigo").trim());
+            codigo.setText(cliente.get("codigo") == null?"":cliente.get("codigo").trim());
             TextView nombre = holder.listView.findViewById(R.id.textViewDesc);
-            nombre.setText(formListFiltered.get(position).get("nombre") == null?"":formListFiltered.get(position).get("nombre").trim());
+            nombre.setText(cliente.get("nombre") == null?"":cliente.get("nombre").trim());
             ImageView textViewOptions = holder.listView.findViewById(R.id.textViewOptions);
             TextView idfiscal = holder.listView.findViewById(R.id.idfiscal);
-            idfiscal.setText(formListFiltered.get(position).get("idfiscal") == null?"":formListFiltered.get(position).get("idfiscal").trim());
+            idfiscal.setText(cliente.get("idfiscal") == null?"":cliente.get("idfiscal").trim());
             TextView correo = holder.listView.findViewById(R.id.correo);
-            correo.setText(formListFiltered.get(position).get("correo") == null?"":formListFiltered.get(position).get("correo").trim());
+            correo.setText(cliente.get("correo") == null?"":cliente.get("correo").trim());
             TextView indirecto = holder.listView.findViewById(R.id.indirecto);
-            final String tipo_canal = formListFiltered.get(position).get("tipo_canal") != null?formListFiltered.get(position).get("tipo_canal"):"";
+            final String tipo_canal = cliente.get("tipo_canal") != null?cliente.get("tipo_canal"):"";
             if(db.UsaIndirectos() && tipo_canal.equals("60")){
                 indirecto.setVisibility(View.VISIBLE);
             }else{
@@ -448,13 +575,28 @@ public class MantClienteActivity extends AppCompatActivity {
             }
 
             com.rey.material.widget.LinearLayout  credito_preaprobado_layout = (com.rey.material.widget.LinearLayout)holder.listView.findViewById(R.id.credito_preaprobado_layout);
-            final String cupoPreaprobado = formListFiltered.get(position).get("cupo") == null?"":formListFiltered.get(position).get("cupo").trim();
+            final String cupoPreaprobado = cliente.get("cupo") == null?"":cliente.get("cupo").trim();
 
-            if(cupoPreaprobado != null && credito_preaprobado_layout != null){
+            if(!TextUtils.isEmpty(cupoPreaprobado) && credito_preaprobado_layout != null){
                 credito_preaprobado_layout.setVisibility(View.VISIBLE);
                 ImageView  imagen_credito_preaprobado = (ImageView)holder.listView.findViewById(R.id.imagen_credito_preaprobado);
+                imagen_credito_preaprobado.setBackgroundTintList(ColorStateList.valueOf(getResources().getColor(R.color.pendientes, null)));
                 if(imagen_credito_preaprobado != null){
+                    imagen_credito_preaprobado.setVisibility(View.VISIBLE);
                     imagen_credito_preaprobado.setTooltipText("Crédito Pre-Aprobado por "+cupoPreaprobado+".");
+                    imagen_credito_preaprobado.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View view) {
+                            Bundle b = new Bundle();
+                            b.putString("tipoSolicitud", "113"); //id de solicitud Apertura Credito
+                            b.putString("codigoCliente", cliente.get("codigo"));
+                            b.putString("cupo", cupoPreaprobado);
+                            intent = new Intent(getApplicationContext(), SolicitudCreditoActivity.class);
+                            intent.putExtras(b); //Pase el parametro el Intent
+                            startActivity(intent);
+                            //startActivityForResult(intent, 100);
+                        }
+                    });
                 }
             }else if (credito_preaprobado_layout != null){
                 credito_preaprobado_layout.setVisibility(View.GONE);
@@ -463,7 +605,7 @@ public class MantClienteActivity extends AppCompatActivity {
 
             final String codigoCliente = codigo.getText().toString().trim();
             final String nombreCliente = nombre.getText().toString().trim();
-            final String canalCliente = formListFiltered.get(position).get("canal").trim();
+            final String canalCliente = cliente.get("canal").trim();
             final String correoCliente = correo.getText().toString().trim();
 
 
@@ -481,14 +623,14 @@ public class MantClienteActivity extends AppCompatActivity {
             int cantAnomalias = db.CantidadAnomalias(codigoCliente);
             int cantAlertas = db.CantidadAlertas(codigoCliente);*/
 
-            if(formListFiltered.get(holder.getAdapterPosition()).get("correo") == null || formListFiltered.get(position).get("correo").equals("")){
+            if(cliente.get("correo") == null || cliente.get("correo").equals("")){
                 //correo.setVisibility(View.GONE);
             }else{
                 correo.setVisibility(View.VISIBLE);
             }
             TextView razonSocial = holder.listView.findViewById(R.id.textRazonSocial);
-            razonSocial.setText(formListFiltered.get(position).get("razonSocial") == null?"":formListFiltered.get(position).get("razonSocial").trim());
-            if(formListFiltered.get(holder.getAdapterPosition()).get("razonSocial") == null){
+            razonSocial.setText(cliente.get("razonSocial") == null?"":cliente.get("razonSocial").trim());
+            if(cliente.get("razonSocial") == null){
                 razonSocial.setVisibility(View.GONE);
             }else{
                 razonSocial.setVisibility(View.VISIBLE);
@@ -497,11 +639,11 @@ public class MantClienteActivity extends AppCompatActivity {
             ImageView imagen_base_instalada = (ImageView)holder.listView.findViewById(R.id.imagen_base_instalada);
             imagen_base_instalada.setBackgroundTintList(colorStateListDefault);
             TextView label_cantidad_base_instalada = (TextView)holder.listView.findViewById(R.id.label_cantidad_base_instalada);
-            if(formListFiltered.get(holder.getAdapterPosition()).get("cant_base_instalada") == null || formListFiltered.get(holder.getAdapterPosition()).get("cant_base_instalada").equals("") || formListFiltered.get(holder.getAdapterPosition()).get("cant_base_instalada").equals("0")){
+            if(cliente.get("cant_base_instalada") == null || cliente.get("cant_base_instalada").equals("") || cliente.get("cant_base_instalada").equals("0")){
                 base_instalada_layout.setVisibility(View.GONE);
             }else{
                 base_instalada_layout.setVisibility(View.VISIBLE);
-                label_cantidad_base_instalada.setText(formListFiltered.get(position).get("cant_base_instalada"));
+                label_cantidad_base_instalada.setText(cliente.get("cant_base_instalada"));
                 imagen_base_instalada.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -517,15 +659,15 @@ public class MantClienteActivity extends AppCompatActivity {
                 });
                 FloatingActionButton cantidad_alertas = holder.listView.findViewById(R.id.cantidad_alertas);
 
-                if(Integer.parseInt(formListFiltered.get(position).get("cant_base_instalada")) == cantVerificados){
+                if(Integer.parseInt(cliente.get("cant_base_instalada")) == cantVerificados){
                     cantidad_alertas.setBackgroundTintList(colorStateListAprobado);
                     cantidad_alertas.setTooltipText("Todos los equipos han sido verificados");
                 }
-                if(Integer.parseInt(formListFiltered.get(position).get("cant_base_instalada")) > cantVerificados && cantVerificados == 0){
+                if(Integer.parseInt(cliente.get("cant_base_instalada")) > cantVerificados && cantVerificados == 0){
                     cantidad_alertas.setBackgroundTintList(colorStateListRechazado);
                     cantidad_alertas.setTooltipText("No se ha verificado ningun equipo");
                 }
-                if(Integer.parseInt(formListFiltered.get(position).get("cant_base_instalada")) > cantVerificados && cantVerificados > 0){
+                if(Integer.parseInt(cliente.get("cant_base_instalada")) > cantVerificados && cantVerificados > 0){
                     cantidad_alertas.setBackgroundTintList(colorStateListOk);
                     cantidad_alertas.setTooltipText("Falta al menos 1 equipo para verificar");
                 }
@@ -623,11 +765,11 @@ public class MantClienteActivity extends AppCompatActivity {
             com.rey.material.widget.LinearLayout  puertas_por_instalar_layout = (com.rey.material.widget.LinearLayout)holder.listView.findViewById(R.id.puertas_por_instalar_layout);
             ImageView imagen_puertas_por_instalar = (ImageView)holder.listView.findViewById(R.id.imagen_puertas_por_instalar);
             TextView label_cantidad_puertas_por_instalar = (TextView)holder.listView.findViewById(R.id.label_cantidad_puertas_por_instalar);
-            if((formListFiltered.get(holder.getAdapterPosition()).get("puertas_por_instalar") == null || formListFiltered.get(holder.getAdapterPosition()).get("puertas_por_instalar").equals(""))){
+            if((cliente.get("puertas_por_instalar") == null || cliente.get("puertas_por_instalar").equals(""))){
                 puertas_por_instalar_layout.setVisibility(View.GONE);
             }else if(usaMonitorEquipoFrio){
                 puertas_por_instalar_layout.setVisibility(View.VISIBLE);
-                Integer puertas = formListFiltered.get(position).get("puertas_por_instalar") != null ? Integer.parseInt(formListFiltered.get(position).get("puertas_por_instalar").toString()) : 0;
+                Integer puertas = cliente.get("puertas_por_instalar") != null ? Integer.parseInt(cliente.get("puertas_por_instalar").toString()) : 0;
                 label_cantidad_puertas_por_instalar.setText(puertas.toString());
                 FloatingActionButton cantidad_puertas_por_instalar =  (FloatingActionButton)holder.listView.findViewById(R.id.cantidad_puertas_por_instalar);
 
@@ -663,17 +805,17 @@ public class MantClienteActivity extends AppCompatActivity {
             }
 
             /*TextView ubicacion = holder.listView.findViewById(R.id.ubicacion);
-            ubicacion.setText(formListFiltered.get(position).get("ubicacion"));
+            ubicacion.setText(cliente.get("ubicacion"));
             TextView direccion = holder.listView.findViewById(R.id.direccion);
-            direccion.setText(formListFiltered.get(position).get("direccion"));*/
+            direccion.setText(cliente.get("direccion"));*/
             LinearLayout color_gec = holder.listView.findViewById(R.id.color_gec);
             Drawable d = getResources().getDrawable(R.drawable.circulo_status_cliente, null);
 
             Drawable background = color_gec.getBackground();
             int color = R.color.sinFormularios;
-            String klabc = formListFiltered.get(position).get("klabc").toString();
-            final String latitud = formListFiltered.get(position).get("latitud").toString();
-            final String longitud = formListFiltered.get(position).get("longitud").toString();
+            String klabc = cliente.get("klabc").toString();
+            final String latitud = cliente.get("latitud").toString();
+            final String longitud = cliente.get("longitud").toString();
 
 
 
@@ -745,8 +887,10 @@ public class MantClienteActivity extends AppCompatActivity {
                     if(!db.ExistenIniciativas()){
                         MenuItem menuItem = (MenuItem)popup.getMenu().getItem(6).setVisible(false);
                     }
-                    if(cupoPreaprobado != null){
-
+                    //7 Como llegar
+                    //8 Base Instalada
+                    if(TextUtils.isEmpty(cupoPreaprobado)){
+                        MenuItem menuItem = (MenuItem)popup.getMenu().getItem(9).setVisible(false);
                     }
 
                     popup.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
@@ -834,6 +978,16 @@ public class MantClienteActivity extends AppCompatActivity {
                                     intent.putExtras(bc); //Pase el parametro el Intent
                                     startActivity(intent);
                                     break;
+                                case R.id.creditoPreaprobado:
+                                    Bundle b = new Bundle();
+                                    b.putString("tipoSolicitud", "113"); //id de solicitud Apertura Credito
+                                    b.putString("codigoCliente", codigoCliente);
+                                    b.putString("cupo", cupoPreaprobado);
+                                    intent = new Intent(getApplicationContext(), SolicitudCreditoActivity.class);
+                                    intent.putExtras(b); //Pase el parametro el Intent
+                                    startActivity(intent);
+                                    //startActivityForResult(intent, 100);
+                                    break;
                             }
                             return false;
                         }
@@ -878,6 +1032,37 @@ public class MantClienteActivity extends AppCompatActivity {
         public Filter getFilter() {
             return new Filter() {
                 @Override
+                protected FilterResults performFiltering(CharSequence constraint) {
+
+                    String text = constraint == null ? "" : constraint.toString();
+
+                    ArrayList<HashMap<String, String>> filteredList = new ArrayList<>();
+
+                    if (text.isEmpty()) {
+
+                        filteredList.addAll(mDataset);
+
+                    } else {
+
+                        for (HashMap<String,String> row : mDataset) {
+
+                            if (row.get("codigo").trim().contains(text)
+                                    || row.get("nombre").toUpperCase().contains(text.toUpperCase())
+                                    || row.get("direccion").trim().contains(text)) {
+
+                                filteredList.add(row);
+                            }
+                        }
+                    }
+
+                    FilterResults results = new FilterResults();
+                    results.values = filteredList;
+                    results.count = filteredList.size();
+
+                    return results;
+                }
+
+                /*@Override
                 protected FilterResults performFiltering(CharSequence charSequence) {
                     String charString = charSequence.toString();
                     if (charString.isEmpty()) {
@@ -895,14 +1080,27 @@ public class MantClienteActivity extends AppCompatActivity {
                     FilterResults filterResults = new FilterResults();
                     filterResults.values = formListFiltered;
                     return filterResults;
-                }
+                }*/
                 @SuppressWarnings("unchecked")
                 @Override
+                protected void publishResults(CharSequence constraint,
+                                              FilterResults results) {
+
+                    formListFiltered.clear();
+
+                    formListFiltered.addAll(
+                            (ArrayList<HashMap<String,String>>) results.values
+                    );
+
+                    notifyDataSetChanged();
+                }
+
+                /*@Override
                 protected void publishResults(CharSequence charSequence, FilterResults filterResults) {
                     formListFiltered = (ArrayList<HashMap<String, String>>) filterResults.values;
                     // refresh the list with filtered data
                     notifyDataSetChanged();
-                }
+                }*/
             };
         }
     }

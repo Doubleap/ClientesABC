@@ -14,6 +14,7 @@ import android.graphics.drawable.Drawable;
 import android.location.Location;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -198,6 +199,13 @@ public class MonitorEquipoFrioActivity extends AppCompatActivity implements Loca
                 if (!hasFocus) {
                     calcularVenta();
                 }
+            }
+        });
+        txt_num_puertas.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override
+            public boolean onEditorAction(TextView textView, int i, KeyEvent keyEvent) {
+                calcularVenta();
+                return false;
             }
         });
         calcularVenta();

@@ -35,6 +35,7 @@ import proyecto.app.clientesabc.VariablesGlobales;
 import proyecto.app.clientesabc.actividades.ConsultaClienteTotalActivity;
 import proyecto.app.clientesabc.actividades.SolicitudActivity;
 import proyecto.app.clientesabc.actividades.SolicitudAvisosEquipoFrioActivity;
+import proyecto.app.clientesabc.actividades.SolicitudCreditoActivity;
 import proyecto.app.clientesabc.actividades.SolicitudModificacionActivity;
 import proyecto.app.clientesabc.actividades.SolicitudRacksActivity;
 
@@ -156,6 +157,9 @@ public class ConsultaClienteServidor extends AsyncTask<Void,String,ArrayList<Jso
             }
             publishProgress("Proceso Terminado...");
         } catch (IOException | InterruptedException e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             xceptionFlag = true;
             messageFlag = e.getMessage();
             e.printStackTrace();
@@ -245,6 +249,8 @@ public class ConsultaClienteServidor extends AsyncTask<Void,String,ArrayList<Jso
                 ((SolicitudRacksActivity) act).LlenarCampos(context.get(), activity.get(), estructuras);
             else if (context.get().getClass().getSimpleName().equals("SolicitudActivity"))
                 ((SolicitudActivity) act).LlenarCamposCadena(context.get(), activity.get(), estructuras);
+            else if (context.get().getClass().getSimpleName().equals("SolicitudCreditoActivity"))
+                ((SolicitudCreditoActivity) act).LlenarCamposPreaprobacion(context.get(), activity.get(), estructuras);
     }
     public void EnableWiFi(){
         WifiManager wifimanager = (WifiManager) context.get().getApplicationContext().getSystemService(Context.WIFI_SERVICE);

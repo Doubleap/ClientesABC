@@ -2,7 +2,7 @@ package proyecto.app.clientesabc.modelos;
 
 import com.google.gson.annotations.SerializedName;
 
-public class Banco implements Cloneable{
+public class Banco{
     private String id_bancos;
     private String id_formulario;
     private String id_solicitud;
@@ -36,10 +36,25 @@ public class Banco implements Cloneable{
         this.bkref = bkref;
         this.task = task;
     }
-
     public Banco() {
     }
+    public Banco copy() {
+        Banco copia = new Banco();
 
+        copia.id_bancos = this.id_bancos;
+        copia.id_formulario = this.id_formulario;
+        copia.id_solicitud = this.id_solicitud;
+        copia.bankl = this.bankl;
+        copia.banks = this.banks;
+        copia.bankn = this.bankn;
+        copia.bkont = this.bkont;
+        copia.koinh = this.koinh;
+        copia.bvtyp = this.bvtyp;
+        copia.bkref = this.bkref;
+        copia.task = this.task;
+
+        return copia;
+    }
     private String getId_bancos() {
         return id_bancos;
     }
@@ -173,10 +188,5 @@ public class Banco implements Cloneable{
 
     public boolean validarObligatorios() {
         return (!this.getBankl().trim().equals("") && !this.getBanks().trim().equals("") && !this.getBankn().trim().equals("")  && !this.getBkont().trim().equals("")  && !this.getKoinh().trim().equals("")  && !this.getBvtyp().trim().equals("")  && !this.getBkref().trim().equals(""));
-    }
-
-    @Override
-    public Object clone() throws CloneNotSupportedException {
-        return super.clone();
     }
 }

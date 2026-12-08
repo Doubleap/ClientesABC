@@ -111,10 +111,15 @@ import proyecto.app.clientesabc.adaptadores.DataBaseHelper;
 import proyecto.app.clientesabc.adaptadores.ImpuestoTableAdapter;
 import proyecto.app.clientesabc.adaptadores.InterlocutorTableAdapter;
 import proyecto.app.clientesabc.adaptadores.VisitasTableAdapter;
+import proyecto.app.clientesabc.clases.ActualizarPreAprobacionServidor;
+import proyecto.app.clientesabc.clases.ConsultaClienteAPI;
+import proyecto.app.clientesabc.clases.ConsultaClienteServidor;
 import proyecto.app.clientesabc.clases.ConsultaCreditoClienteAPI;
 import proyecto.app.clientesabc.clases.ConsultaCreditoClienteServidor;
 import proyecto.app.clientesabc.clases.DialogHandler;
 import proyecto.app.clientesabc.clases.ManejadorAdjuntos;
+import proyecto.app.clientesabc.clases.RechazarPreSolicitudAPI;
+import proyecto.app.clientesabc.clases.RechazarPreSolicitudServidor;
 import proyecto.app.clientesabc.clases.SearchableSpinner;
 import proyecto.app.clientesabc.clases.Validaciones;
 import proyecto.app.clientesabc.clases.ValidarFlujoClienteAPI;
@@ -142,6 +147,7 @@ public class SolicitudCreditoActivity extends AppCompatActivity {
     static String tipoSolicitud ="";
     static String idSolicitud = "";
     static String codigoCliente = "";
+    static String cupo = "";
     static String subtitulo = "";
     static String tipoCreditoSAP = "";
     static int minAdjuntos = 0;
@@ -237,6 +243,7 @@ public class SolicitudCreditoActivity extends AppCompatActivity {
             tipoSolicitud = b.getString("tipoSolicitud");
             idSolicitud = b.getString("idSolicitud");
             codigoCliente = b.getString("codigoCliente");
+            cupo = b.getString("cupo");
         }
         progressBar = (ProgressBar) findViewById(R.id.progressBar);
         progressBar.setMax(10);
@@ -514,19 +521,34 @@ public class SolicitudCreditoActivity extends AppCompatActivity {
         });
         new MostrarFormulario(this).execute();
 
-        if(solicitudSeleccionada.size() == 0 ) {
+        if(solicitudSeleccionada.size() == 0) {
             WeakReference<Context> weakRefs1 = new WeakReference<Context>(this);
             WeakReference<Activity> weakRefAs1 = new WeakReference<Activity>(this);
-            if (PreferenceManager.getDefaultSharedPreferences(this).getString("tipo_conexion","").equals("api")) {
-                ValidarFlujoClienteAPI v = new ValidarFlujoClienteAPI(weakRefs1, weakRefAs1, codigoCliente, tipoSolicitud, "0");
-                v.execute();
-                ConsultaCreditoClienteAPI c = new ConsultaCreditoClienteAPI(weakRefs1, weakRefAs1, codigoCliente, tipoCreditoSAP);
-                c.execute();
-            } else {
-                ValidarFlujoClienteServidor v = new ValidarFlujoClienteServidor(weakRefs1, weakRefAs1, codigoCliente, tipoSolicitud, "0");
-                v.execute();
-                ConsultaCreditoClienteServidor c = new ConsultaCreditoClienteServidor(weakRefs1, weakRefAs1, codigoCliente, tipoCreditoSAP);
-                c.execute();
+            if(!tipoSolicitud.equals("113") ) {
+
+                if (PreferenceManager.getDefaultSharedPreferences(this).getString("tipo_conexion", "").equals("api")) {
+                    ValidarFlujoClienteAPI v = new ValidarFlujoClienteAPI(weakRefs1, weakRefAs1, codigoCliente, tipoSolicitud, "0");
+                    v.execute();
+                    ConsultaCreditoClienteAPI c = new ConsultaCreditoClienteAPI(weakRefs1, weakRefAs1, codigoCliente, tipoCreditoSAP);
+                    c.execute();
+                } else {
+                    ValidarFlujoClienteServidor v = new ValidarFlujoClienteServidor(weakRefs1, weakRefAs1, codigoCliente, tipoSolicitud, "0");
+                    v.execute();
+                    ConsultaCreditoClienteServidor c = new ConsultaCreditoClienteServidor(weakRefs1, weakRefAs1, codigoCliente, tipoCreditoSAP);
+                    c.execute();
+                }
+            }else{
+                if (PreferenceManager.getDefaultSharedPreferences(this).getString("tipo_conexion", "").equals("api")) {
+                    ValidarFlujoClienteAPI v = new ValidarFlujoClienteAPI(weakRefs1, weakRefAs1, codigoCliente, tipoSolicitud, "0");
+                    v.execute();
+                    ConsultaClienteAPI c = new ConsultaClienteAPI(weakRefs1, weakRefAs1.get(), codigoCliente);
+                    c.execute();
+                } else {
+                    ValidarFlujoClienteServidor v = new ValidarFlujoClienteServidor(weakRefs1, weakRefAs1, codigoCliente, tipoSolicitud, "0");
+                    v.execute();
+                    ConsultaClienteServidor c = new ConsultaClienteServidor(weakRefs1, weakRefAs1, codigoCliente,"MERCADO_ABIERTO");
+                    c.execute();
+                }
             }
         }
         //cliente = c.execute().get();
@@ -1991,11 +2013,7 @@ public class SolicitudCreditoActivity extends AppCompatActivity {
                 combo.setBackground(d);
                 combo.setAdapter(dataAdapter);
                 if(solicitudSeleccionada.size() == 0) {
-                    if(dataAdapter.getCount() > 1) {
-                        combo.setSelection(0);
-                    }else{
-                        combo.setSelection(0);
-                    }
+                    combo.setSelection(0);
                 }else{
                     combo.setSelection(VariablesGlobales.getIndex(combo,solicitudSeleccionada.get(0).get("SIGUIENTE_APROBADOR").trim()));
                     if(!solicitudSeleccionada.get(0).get("ESTADO").trim().equals("Nuevo") && !solicitudSeleccionada.get(0).get("ESTADO").trim().equals("Incidencia") && !solicitudSeleccionada.get(0).get("ESTADO").trim().equals("Modificado")){
@@ -2192,6 +2210,47 @@ public class SolicitudCreditoActivity extends AppCompatActivity {
                     });
                     CompoundButtonCompat.setButtonTintList(checkboxC,colorStateList);
                     mapeoCamposDinamicos.put("aceptacion_apc",checkboxC);
+                }
+                //Firma Credito Preaprobado Colombia
+                if( tipoSolicitud.equals("113") && (PreferenceManager.getDefaultSharedPreferences(getContext()).getString("W_CTE_BUKRS","").equals("F428")) ) {
+                    //Check Box para la aceptacion de las politicas de privacidad credito preaprobado
+                    final CheckBox checkbox = new CheckBox(getContext());
+                    checkbox.setText("Lectura y Firma Preaprobación de Crédito");
+                    if (solicitudSeleccionada.size() > 0) {
+                        checkbox.setChecked(true);
+                        checkbox.setEnabled(false);
+                        if (!modificable) {
+                            checkbox.setEnabled(false);
+                        }
+                    }
+                    LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,LinearLayout.LayoutParams.WRAP_CONTENT);
+                    checkbox.setLayoutParams(clp);
+                    checkbox.setCompoundDrawablesWithIntrinsicBounds(null, null,getResources().getDrawable(R.drawable.icon_privacy,null), null);
+                    ll.addView(checkbox);
+                    checkbox.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            AceptacionPreaprobacion(v);
+                            if(((CheckBox) v).isChecked())
+                                ((CheckBox) v).setChecked(false);
+                            else
+                                ((CheckBox) v).setChecked(true);
+                        }
+                    });
+
+                    ColorStateList colorStateList = new ColorStateList(
+                            new int[][]{
+                                    new int[]{-android.R.attr.state_checked}, // unchecked
+                                    new int[]{android.R.attr.state_checked} , // checked
+                            },
+                            new int[]{
+                                    Color.parseColor("#110000"),
+                                    Color.parseColor("#00aa00"),
+                            }
+                    );
+
+                    CompoundButtonCompat.setButtonTintList(checkbox,colorStateList);
+                    mapeoCamposDinamicos.put("aceptacion_preaprobacion",checkbox);
                 }
             }
         }
@@ -2510,6 +2569,74 @@ public class SolicitudCreditoActivity extends AppCompatActivity {
 
         }
 
+        private void AceptacionPreaprobacion(View v) {
+            Bundle b = new Bundle();
+            montoCredito = "";
+            plazoCredito = "";
+            String name34 = "";
+            String cedula = "";
+            String correo = "";
+            String telefono = "";
+            String direccion = "";
+            String tipoCredito = "";
+            String mensajeError="";
+
+            if (((TextView) mapeoCamposDinamicos.get("W_CTE-KLIMK")) != null)
+                montoCredito = ((TextView) mapeoCamposDinamicos.get("W_CTE-KLIMK")).getText().toString();
+            if (((TextView) mapeoCamposDinamicos.get("W_CTE-NAME3")) != null) {
+                name34 = ((TextView) mapeoCamposDinamicos.get("W_CTE-NAME3")).getText().toString().trim();
+                if (((TextView) mapeoCamposDinamicos.get("W_CTE-NAME4")) != null) {
+                    name34 += " "+((TextView) mapeoCamposDinamicos.get("W_CTE-NAME4")).getText().toString().trim();
+                } else if (((TextView) mapeoCamposDinamicosEnca.get("W_CTE-NAME4")) != null) {
+                    name34 += " "+((TextView) mapeoCamposDinamicosEnca.get("W_CTE-NAME4")).getText().toString().trim();
+                }
+            } else if (((TextView) mapeoCamposDinamicosEnca.get("W_CTE-NAME3")) != null) {
+                name34 = ((TextView) mapeoCamposDinamicosEnca.get("W_CTE-NAME3")).getText().toString().trim();
+                if (((TextView) mapeoCamposDinamicos.get("W_CTE-NAME4")) != null) {
+                    name34 += " "+((TextView) mapeoCamposDinamicos.get("W_CTE-NAME4")).getText().toString().trim();
+                } else if (((TextView) mapeoCamposDinamicosEnca.get("W_CTE-NAME4")) != null) {
+                    name34 += " "+((TextView) mapeoCamposDinamicosEnca.get("W_CTE-NAME4")).getText().toString().trim();
+                }
+            }
+            if (((TextView) mapeoCamposDinamicos.get("W_CTE-STCD1")) != null) {
+                cedula = ((TextView) mapeoCamposDinamicos.get("W_CTE-STCD1")).getText().toString();
+            } else if (((TextView) mapeoCamposDinamicosEnca.get("W_CTE-STCD1")) != null) {
+                cedula = ((TextView) mapeoCamposDinamicosEnca.get("W_CTE-STCD1")).getText().toString();
+            }
+
+            if (((TextView) mapeoCamposDinamicos.get("W_CTE-SMTP_ADDR")) != null) {
+                correo = ((TextView) mapeoCamposDinamicos.get("W_CTE-SMTP_ADDR")).getText().toString();
+            } else if (((TextView) mapeoCamposDinamicosEnca.get("W_CTE-SMTP_ADDR")) != null) {
+                correo = ((TextView) mapeoCamposDinamicosEnca.get("W_CTE-SMTP_ADDR")).getText().toString();
+            }
+            if (((TextView) mapeoCamposDinamicos.get("W_CTE-TEL_NUMBER")) != null) {
+                telefono = ((TextView) mapeoCamposDinamicos.get("W_CTE-TEL_NUMBER")).getText().toString();
+            } else if (((TextView) mapeoCamposDinamicosEnca.get("W_CTE-TEL_NUMBER")) != null) {
+                telefono = ((TextView) mapeoCamposDinamicosEnca.get("W_CTE-TEL_NUMBER")).getText().toString();
+            }
+            if (((TextView) mapeoCamposDinamicos.get("W_CTE-STREET")) != null) {
+                direccion = ((TextView) mapeoCamposDinamicos.get("W_CTE-STREET")).getText().toString();
+            } else if (((TextView) mapeoCamposDinamicosEnca.get("W_CTE-STREET")) != null) {
+                direccion = ((TextView) mapeoCamposDinamicosEnca.get("W_CTE-STREET")).getText().toString();
+            }
+
+            if(PreferenceManager.getDefaultSharedPreferences(getContext()).getString("W_CTE_BUKRS","").equals("F428")) {
+                Intent intent = new Intent(getContext(),FirmaCreditoPreaprobadoActivity.class);
+                intent.putExtra("codigo",codigoCliente);
+                intent.putExtra("cupo",montoCredito);
+                intent.putExtra("name34",name34);
+                intent.putExtra("cedula",cedula);
+                intent.putExtra("correo",correo);
+                intent.putExtra("telefono",telefono);
+                intent.putExtra("direccion",direccion);
+                intent.putExtra("tipoCredito",tipoCredito);
+                intent.putExtra("indicadorFirma","Preaprobacion");
+                intent.putExtra("tipoCambio",tipoCambio);
+
+                getActivity().startActivityForResult(intent,120);
+            }
+
+        }
         public void DesplegarBloque(DataBaseHelper db, View _ll, HashMap<String, String> campo) {
             int height = 50;
             TextView empty_data = new TextView(getContext());
@@ -4603,7 +4730,6 @@ public class SolicitudCreditoActivity extends AppCompatActivity {
                 SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.getDefault());
                 Date date = new Date();
 
-
                 //mDBHelper.getWritableDatabase().insert("FormHvKof_solicitud", null, insertValues);
                 if(solicitudSeleccionada.size() > 0){
                     if(solicitudSeleccionada.get(0).get("ESTADO").trim().equals("Incidencia")) {
@@ -4613,6 +4739,18 @@ public class SolicitudCreditoActivity extends AppCompatActivity {
                     long modifico = mDb.update("FormHvKof_solicitud", insertValues, "id_solicitud = ?", new String[]{solicitudSeleccionada.get(0).get("id_solicitud")});
                     Toasty.success(getApplicationContext(), "Registro modificado con éxito", Toast.LENGTH_SHORT).show();
                 }else {
+                    if(tipoSolicitud.equals("113")){
+                        String bukrs = PreferenceManager.getDefaultSharedPreferences(SolicitudCreditoActivity.this).getString("CONFIG_SOCIEDAD", VariablesGlobales.getSociedad());
+                        WeakReference<Context> weakRefs1 = new WeakReference<Context>(SolicitudCreditoActivity.this);
+                        WeakReference<Activity> weakRefAs1 = new WeakReference<Activity>((Activity) SolicitudCreditoActivity.this);
+                        if (PreferenceManager.getDefaultSharedPreferences(SolicitudCreditoActivity.this).getString("tipo_conexion", "").equals("api")) {
+                            ActualizarPreAprobacionServidor r = new ActualizarPreAprobacionServidor(weakRefs1, weakRefAs1, bukrs, codigoCliente, "Finalizado", "",mDb);
+                            r.execute();
+                        } else {
+                            ActualizarPreAprobacionServidor r = new ActualizarPreAprobacionServidor(weakRefs1, weakRefAs1, bukrs, codigoCliente, "Finalizado", "",mDb);
+                            r.execute();
+                        }
+                    }
                     insertValues.put("[FECCRE]", dateFormat.format(date));
                     insertValues.put("[estado]", "Nuevo");
                     insertValues.put("[W_CTE-KUNNR]", codigoCliente);
@@ -5676,6 +5814,90 @@ public class SolicitudCreditoActivity extends AppCompatActivity {
         }
     }
 
+    public void LlenarCamposPreaprobacion(Context context, Activity activity, ArrayList<JsonArray> estructurasSAP){
+        if(estructurasSAP.size() == 0){
+            //Toasty.error(context.getApplicationContext(),"No se pudo obtener la informacion de la cadena padre!").show();
+            return;
+        }
+        try {
+
+            JsonArray cliente = estructurasSAP.get(0).getAsJsonArray().get(0).getAsJsonObject().getAsJsonArray("Cliente");
+            JsonArray telefonos = estructurasSAP.get(0).getAsJsonArray().get(0).getAsJsonObject().getAsJsonArray("Telefonos");
+            //LLenar los campos necesarios de la encuesta.
+            var mensajeCadena = "";
+            String kunnr = cliente.get(0).getAsJsonObject().get("W_CTE-KUNNR").getAsString();
+            String name1 = cliente.get(0).getAsJsonObject().get("W_CTE-NAME1").getAsString();
+            String name3 = cliente.get(0).getAsJsonObject().get("W_CTE-NAME3").getAsString();
+            String name4 = cliente.get(0).getAsJsonObject().get("W_CTE-NAME4").getAsString();
+            String stcd1 = cliente.get(0).getAsJsonObject().get("W_CTE-STCD1").getAsString();
+            String smtp_addr = cliente.get(0).getAsJsonObject().get("W_CTE-SMTP_ADDR").getAsString();
+            String bzirk = cliente.get(0).getAsJsonObject().get("W_CTE-BZIRK").getAsString();
+            String tel_number = "";
+            //Estrucutura de telefonos y faxes
+            if (telefonos.size() > 0) {
+                for (int i = 0; i < telefonos.size(); i++) {
+                    //Telefono principal
+                    if (telefonos.get(i).getAsJsonObject().get("W_CTE-HOME_FLAG").getAsString().equals("3")) {
+                        tel_number = telefonos.get(0).getAsJsonObject().get("W_CTE-TEL_NUMBER").getAsString();
+                    }else
+                    if (telefonos.get(i).getAsJsonObject().get("W_CTE-HOME_FLAG").getAsString().equals("1")) {
+                        tel_number = telefonos.get(0).getAsJsonObject().get("W_CTE-TEL_NUMBER").getAsString();
+                    }
+                }
+            }
+            String street = cliente.get(0).getAsJsonObject().get("W_CTE-STREET").getAsString();
+            String klimk = cupo;
+            activity.setTitle(activity.getTitle()+name1);
+            /*if (mensajeCadena != "") {
+                mensajeCadena = "La cadena seleccionada no tiene el valor para el campo " + mensajeCadena;
+                Toasty.warning(context, mensajeCadena).show();
+                return;
+            }*/
+            Spinner sp = ((Spinner) mapeoCamposDinamicosEnca.get("W_CTE-BZIRK"));
+            if(sp != null && bzirk != null)
+                sp.setSelection(VariablesGlobales.getIndex(sp,bzirk.trim()));
+
+
+            MaskedEditText txt_kunnr = ((MaskedEditText) mapeoCamposDinamicosEnca.get("W_CTE-KUNNR"));
+            if (txt_kunnr != null)
+                txt_kunnr.setText(kunnr);
+
+            MaskedEditText txt_name1 = ((MaskedEditText) mapeoCamposDinamicosEnca.get("W_CTE-NAME1"));
+            if (txt_name1 != null)
+                txt_name1.setText(name1);
+
+            MaskedEditText txt_name3 = ((MaskedEditText) mapeoCamposDinamicosEnca.get("W_CTE-NAME3"));
+            if (txt_name3 != null)
+                txt_name3.setText(name3);
+
+            MaskedEditText txt_name4 = ((MaskedEditText) mapeoCamposDinamicosEnca.get("W_CTE-NAME4"));
+            if (txt_name4 != null)
+                txt_name4.setText(name4);
+
+            MaskedEditText txt_stcd1 = ((MaskedEditText) mapeoCamposDinamicosEnca.get("W_CTE-STCD1"));
+            if (txt_stcd1 != null)
+                txt_stcd1.setText(stcd1);
+
+            MaskedEditText txt_smtp_addr = ((MaskedEditText) mapeoCamposDinamicosEnca.get("W_CTE-SMTP_ADDR"));
+            if (txt_smtp_addr != null)
+                txt_smtp_addr.setText(smtp_addr);
+
+            MaskedEditText txt_tel_number = ((MaskedEditText) mapeoCamposDinamicosEnca.get("W_CTE-TEL_NUMBER"));
+            if (txt_tel_number != null)
+                txt_tel_number.setText(tel_number);
+
+            MaskedEditText txt_street = ((MaskedEditText) mapeoCamposDinamicosEnca.get("W_CTE-STREET"));
+            if (txt_street != null)
+                txt_street.setText(street);
+
+            MaskedEditText txt_klimk = ((MaskedEditText) mapeoCamposDinamicos.get("W_CTE-KLIMK"));
+            if (txt_klimk != null)
+                txt_klimk.setText(klimk);
+
+        }catch (Exception e){
+            Toasty.warning(context,"Error en los valores de la preaprobacion: "+e.getMessage()).show();
+        }
+    }
     private static void Provincias(AdapterView<?> parent){
         final OpcionSpinner opcion = (OpcionSpinner) parent.getSelectedItem();
 

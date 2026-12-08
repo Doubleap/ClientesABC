@@ -78,6 +78,10 @@ public class Validaciones {
             case "F446":
             case "1657":
             case "1658":
+                //rango de Coordenada Y
+                double[][] validXRanges = {
+                        {13.7, 17.85},   // Range
+                };
                 coordenadaY = "^(([1-9][0-9]?)(\\.\\d{3,12}+)?)";
                 pattern = Pattern.compile(coordenadaY);
                 matcher = pattern.matcher(texto.getText().toString().trim());
@@ -85,10 +89,24 @@ public class Validaciones {
                     texto.setError("Formato Coordenada Y "+texto.getText().toString().trim()+" invalido!");
                     return false;
                 }
+                // Check if value is within any valid range
+                boolean inRange = false;
+                for (double[] range : validXRanges) {
+                    double min = range[0];
+                    double max = range[1];
+                    if (Double.parseDouble(texto.getText().toString()) >= min && Double.parseDouble(texto.getText().toString()) <= max) {
+                        inRange = true;
+                        break;
+                    }
+                }
+                if (!inRange) {
+                    texto.setError("Valor Coordenada Y "+texto.getText().toString().trim()+" fuera de territorio nacional!");
+                    return false;
+                }
                 break;
             case "F428":
                 //rango de Coordenada Y
-                double[][] validXRanges = {
+                validXRanges = new double[][]{
                         {-4.3, 12.6},   // Range 1
                         {13.2, 13.5},   // Range 2
                 };
@@ -103,7 +121,7 @@ public class Validaciones {
                 }
 
                 // Check if value is within any valid range
-                boolean inRange = false;
+                inRange = false;
                 for (double[] range : validXRanges) {
                     double min = range[0];
                     double max = range[1];
@@ -170,6 +188,11 @@ public class Validaciones {
             case "F446":
             case "1657":
             case "1658":
+                boolean inRange = false;
+                //rango de Coordenada X
+                double[][] validXRanges = {
+                        {-92.3, -88.2},   // Range 1
+                };
                 coordenadaX = "^[-](([1-9][0-9])(\\.\\d{3,12}+)?)";
                 pattern = Pattern.compile(coordenadaX);
                 matcher = pattern.matcher(texto.getText().toString().trim());
@@ -177,11 +200,24 @@ public class Validaciones {
                     texto.setError("Formato Coordenada X "+ texto.getText().toString().trim()+" invalido!");
                     return false;
                 }
+                // Check if value is within any valid range
+                for (double[] range : validXRanges) {
+                    double min = range[0];
+                    double max = range[1];
+                    if (Double.parseDouble(texto.getText().toString()) >= min && Double.parseDouble(texto.getText().toString()) <= max) {
+                        inRange = true;
+                        break;
+                    }
+                }
+                if (!inRange) {
+                    texto.setError("Valor Coordenada X "+texto.getText().toString().trim()+" fuera de territorio nacional!");
+                    return false;
+                }
                 break;
             case "F428":
-                boolean inRange = false;
+                inRange = false;
                 //rango de Coordenada X
-                double[][] validXRanges = {
+                validXRanges = new double[][]{
                         {-79.1, -66.7},   // Range 1
                         {-81.8, -81.1},   // Range 2
                 };

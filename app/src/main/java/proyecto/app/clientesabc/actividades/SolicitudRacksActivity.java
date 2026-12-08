@@ -641,7 +641,7 @@ public class SolicitudRacksActivity extends AppCompatActivity {
                         }
                         if(horariosSolicitud.size() > 0) {
                             String errorHorarios = ValidarHorarios(horariosSolicitud);
-                            if (errorHorarios != "") {
+                            if (!errorHorarios.equals("")) {
                                 numErrores++;
                                 mensajeError += errorHorarios;
                             }
@@ -1705,23 +1705,8 @@ public class SolicitudRacksActivity extends AppCompatActivity {
                     }
                     if(campos.get(i).get("campo").trim().equals("W_CTE-KVGR5")){
                         //TODO aqui se debe cambiar si se quiere trabajar con diferentes tipos de 'PR'
-                        if(solicitudSeleccionada.size() == 0){
-                            /*combo.setSelection(VariablesGlobales.getIndex(combo, "PR"));
-                            if(PreferenceManager.getDefaultSharedPreferences(getContext()).getString("W_CTE_TIPORUTA","ZPV").toString().equals("ZAT")){
-                                combo.setSelection(VariablesGlobales.getIndex(combo, "GV"));
-                            }
-                            if(PreferenceManager.getDefaultSharedPreferences(getContext()).getString("W_CTE_TIPORUTA","ZPV").toString().equals("ZTV")){
-                                combo.setSelection(VariablesGlobales.getIndex(combo, "TA"));
-                            }
-                            if(PreferenceManager.getDefaultSharedPreferences(getContext()).getString("W_CTE_TIPORUTA","ZPV").toString().equals("ZJV")){
-                                combo.setSelection(VariablesGlobales.getIndex(combo, "PE"));
-                            }*/
-                            combo.setEnabled(false);
-                            combo.setBackground(getResources().getDrawable(R.drawable.spinner_background_disabled, null));
-                        }else{
-                            combo.setEnabled(false);
-                            combo.setBackground(getResources().getDrawable(R.drawable.spinner_background_disabled, null));
-                        }
+                        combo.setEnabled(false);
+                        combo.setBackground(getResources().getDrawable(R.drawable.spinner_background_disabled, null));
                         int finalI1 = i;
                         combo.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
                             @Override
@@ -2666,10 +2651,8 @@ public class SolicitudRacksActivity extends AppCompatActivity {
                     // Atributos del Texto a crear
                     //TableLayout.LayoutParams lp =  new TableLayout.LayoutParams(0, TableLayout.LayoutParams.WRAP_CONTENT,0.5f);
                     TableRow.LayoutParams lp = new TableRow.LayoutParams(TableRow.LayoutParams.MATCH_PARENT, TableRow.LayoutParams.WRAP_CONTENT);
-                    if(campos.get(i).get("modificacion").trim().equals("2") || campos.get(i).get("modificacion").trim().equals("11") || campos.get(i).get("modificacion").trim().equals("10"))
-                        lp.setMargins(0, 15, 0, 15);
-                    else
-                        lp.setMargins(0, 15, 0, 15);
+                    lp.setMargins(0, 15, 0, 15);
+
                     et.setLayoutParams(lp);
                     et.setPadding(20, 5, 20, 5);
                     Drawable d = getResources().getDrawable(R.drawable.textbackground, null);
@@ -3479,11 +3462,7 @@ public class SolicitudRacksActivity extends AppCompatActivity {
                 combo.setBackground(d);
                 combo.setAdapter(dataAdapter);
                 if(solicitudSeleccionada.size() == 0) {
-                    if(dataAdapter.getCount() > 1) {
-                        combo.setSelection(0);
-                    }else{
-                        combo.setSelection(0);
-                    }
+                    combo.setSelection(0);
                 }else{
                     combo.setSelection(VariablesGlobales.getIndex(combo,solicitudSeleccionada.get(0).get("SIGUIENTE_APROBADOR").trim()));
                     if(!solicitudSeleccionada.get(0).get("ESTADO").trim().equals("Nuevo") && !solicitudSeleccionada.get(0).get("ESTADO").trim().equals("Incidencia") && !solicitudSeleccionada.get(0).get("ESTADO").trim().equals("Modificado")){
@@ -3631,14 +3610,19 @@ public class SolicitudRacksActivity extends AppCompatActivity {
             String telefonoRecibe = "";
             String conceptoEntrega = "";
             String periodoValidez ="";
-            if(((MaskedEditText)mapeoCamposDinamicos.get("W_CTE-TEL_NUMBER")) != null)
-                telefonoRecibe = ((MaskedEditText)mapeoCamposDinamicos.get("W_CTE-TEL_NUMBER")).getText().toString().trim();
-            if(((MaskedEditText)mapeoCamposDinamicos.get("W_CTE-TEL_NUMBER2")) != null && ((MaskedEditText)mapeoCamposDinamicos.get("W_CTE-TEL_NUMBER2")).getText().toString().trim() != "")
-                telefonoRecibe += " / "+((MaskedEditText)mapeoCamposDinamicos.get("W_CTE-TEL_NUMBER2")).getText().toString();
-            if(((Spinner)mapeoCamposDinamicos.get("W_CTE-IN_CONCEPTO_ENTREGA")) != null && ((OpcionSpinner)((Spinner)mapeoCamposDinamicos.get("W_CTE-IN_CONCEPTO_ENTREGA")).getSelectedItem()).getId() != "")
-                conceptoEntrega = ((OpcionSpinner)((Spinner)mapeoCamposDinamicos.get("W_CTE-IN_CONCEPTO_ENTREGA")).getSelectedItem()).getName().split(" - ")[1];
-            if(((Spinner)mapeoCamposDinamicos.get("W_CTE-IN_PERIODO_VALIDEZ")) != null && ((OpcionSpinner)((Spinner)mapeoCamposDinamicos.get("W_CTE-IN_PERIODO_VALIDEZ")).getSelectedItem()).getId() != "")
-                periodoValidez = ((OpcionSpinner)((Spinner)mapeoCamposDinamicos.get("W_CTE-IN_PERIODO_VALIDEZ")).getSelectedItem()).getName().split(" - ")[1];
+            MaskedEditText telnumber = ((MaskedEditText)mapeoCamposDinamicos.get("W_CTE-TEL_NUMBER"));
+            MaskedEditText telnumber2 = ((MaskedEditText)mapeoCamposDinamicos.get("W_CTE-TEL_NUMBER2"));
+            Spinner conceptoentrega = ((Spinner)mapeoCamposDinamicos.get("W_CTE-IN_CONCEPTO_ENTREGA"));
+            Spinner periodovalidez = ((Spinner)mapeoCamposDinamicos.get("W_CTE-IN_PERIODO_VALIDEZ"));
+
+            if(telnumber != null)
+                telefonoRecibe = telnumber.getText().toString().trim();
+            if(telnumber2 != null && !telnumber2.getText().toString().trim().equals(""))
+                telefonoRecibe += " / "+telnumber2.getText().toString();
+            if(conceptoentrega != null && !((OpcionSpinner)conceptoentrega.getSelectedItem()).getId().equals(""))
+                conceptoEntrega = ((OpcionSpinner)conceptoentrega.getSelectedItem()).getName().split(" - ")[1];
+            if(periodovalidez != null && !((OpcionSpinner)periodovalidez.getSelectedItem()).getId().equals(""))
+                periodoValidez = ((OpcionSpinner)periodovalidez.getSelectedItem()).getName().split(" - ")[1];
             String mensajeError = "";
             //Validar datos llenos para el llenado automatico del documento a firmar
             if(numeroTarjeta.length() == 0){
@@ -3662,7 +3646,7 @@ public class SolicitudRacksActivity extends AppCompatActivity {
             if(telefonoRecibe.length() == 0){
                 mensajeError += "- Teléfono\n";
             }
-            if(mensajeError != ""){
+            if(!mensajeError.equals("")){
                 mensajeError = "Llene los siguientes campos obligatorios para la firma:\n\n"+mensajeError;
                 Toasty.error(getContext(),mensajeError).show();
                 return;
@@ -4113,11 +4097,8 @@ public class SolicitudRacksActivity extends AppCompatActivity {
 
                                 if (solicitudSeleccionada.size() > 0) {
                                     int indiceActual = -1;
-                                    if (visitasSolicitud.size() == 0) {
-                                        indiceActual = VariablesGlobales.getIndiceTipoVisita(visitasSolicitud, tipoVisitaActual);
-                                    } else {
-                                        indiceActual = VariablesGlobales.getIndiceTipoVisita(visitasSolicitud, tipoVisitaActual);
-                                    }
+                                    indiceActual = VariablesGlobales.getIndiceTipoVisita(visitasSolicitud, tipoVisitaActual);
+
                                     switch (x) {
                                         case 0:
                                             et.setText(VariablesGlobales.HoraToSecuencia(visitasSolicitud.get(indiceActual).getLun_a()));
@@ -7391,11 +7372,7 @@ public class SolicitudRacksActivity extends AppCompatActivity {
                             if (contacto.getGbdat().trim().replace("0", "").length() == 0)
                                 contacto.setGbdat("");
                             contactosSolicitud.add(contacto);
-                            try {
-                                contactosSolicitud_old.add((Contacto) contacto.clone());
-                            } catch (CloneNotSupportedException e) {
-                                e.printStackTrace();
-                            }
+                            contactosSolicitud_old.add(contacto.copy());
                         }
                         if (contactosSolicitud != null) {
                             tb_contactos.setDataAdapter(new ContactoTableAdapter(context, contactosSolicitud));
@@ -7416,11 +7393,8 @@ public class SolicitudRacksActivity extends AppCompatActivity {
                                 }
                             }
                             impuestosSolicitud.add(impuesto);
-                            try {
-                                impuestosSolicitud_old.add((Impuesto) impuesto.clone());
-                            } catch (CloneNotSupportedException e) {
-                                e.printStackTrace();
-                            }
+                            impuestosSolicitud_old.add(impuesto.copy());
+
                         }
                         if (impuestosSolicitud != null) {
                             tb_impuestos.setDataAdapter(new ImpuestoTableAdapter(context, impuestosSolicitud));
@@ -7433,11 +7407,8 @@ public class SolicitudRacksActivity extends AppCompatActivity {
                         for (int x = 0; x < interlocutores.size(); x++) {
                             interlocutor = gson.fromJson(interlocutores.get(x), Interlocutor.class);
                             interlocutoresSolicitud.add(interlocutor);
-                            try {
-                                interlocutoresSolicitud_old.add((Interlocutor) interlocutor.clone());
-                            } catch (CloneNotSupportedException e) {
-                                e.printStackTrace();
-                            }
+                            interlocutoresSolicitud_old.add(interlocutor.copy());
+
                         }
                         if (interlocutoresSolicitud != null) {
                             tb_interlocutores.setDataAdapter(new InterlocutorTableAdapter(context, interlocutoresSolicitud));
@@ -7450,11 +7421,7 @@ public class SolicitudRacksActivity extends AppCompatActivity {
                         for (int x = 0; x < bancos.size(); x++) {
                             banco = gson.fromJson(bancos.get(x), Banco.class);
                             bancosSolicitud.add(banco);
-                            try {
-                                bancosSolicitud_old.add((Banco) banco.clone());
-                            } catch (CloneNotSupportedException e) {
-                                e.printStackTrace();
-                            }
+                            bancosSolicitud_old.add(banco.copy());
                         }
                         if (bancosSolicitud != null) {
                             tb_bancos.setDataAdapter(new BancoTableAdapter(context, bancosSolicitud));
@@ -7657,11 +7624,8 @@ public class SolicitudRacksActivity extends AppCompatActivity {
                     visita.setF_fin("");
 
                 visitasSolicitud.add(visita);
-                try {
-                    visitasSolicitud_old.add((Visitas) visita.clone());
-                } catch (CloneNotSupportedException e) {
-                    e.printStackTrace();
-                }
+                visitasSolicitud_old.add((Visitas) visita.copy());
+
                 //Visitas dinamicas pruebas
                 //Al menos 1 dia de visita
                 String vptyp = visitas.get(x).getAsJsonObject().get("W_CTE-VPTYP").getAsString();
@@ -8787,6 +8751,7 @@ public class SolicitudRacksActivity extends AppCompatActivity {
                         cedulaValidada = true;
                         break;
                 }
+                break;
             case "F428"://Colombia
                 if (texto.getText().toString().trim().length() < 4) {
                     cedulaValidada = false;
@@ -9255,6 +9220,7 @@ public class SolicitudRacksActivity extends AppCompatActivity {
                         cedulaValidada = true;
                         break;
                 }
+                break;
             case "F428"://Colombia
                 if (texto.toString().trim().length() < 4) {
                     cedulaValidada = false;
@@ -9428,7 +9394,7 @@ public class SolicitudRacksActivity extends AppCompatActivity {
         } catch (Exception exc) {
             mensajeHorarios += "Revise los horarios digitados, valor inválido.";
         }
-        if (mensajeHorarios != "") {
+        if (!mensajeHorarios.equals("")) {
             return mensajeHorarios;
         }
         return "";
@@ -9534,21 +9500,28 @@ public class SolicitudRacksActivity extends AppCompatActivity {
     public final static boolean isValidPhoneNumber(String v, String bukrs, Context context) {
         boolean retorno = false;
         String codigoPais = "";
-        switch(bukrs){
+        switch (bukrs) {
             case "F443":
                 codigoPais = "+506";
+                break;
             case "F445":
                 codigoPais = "+505";
+                break;
             case "F446":
                 codigoPais = "+52";
+                break;
             case "F451":
                 codigoPais = "+507";
+                break;
             case "1657":
                 codigoPais = "+52";
+                break;
             case "1658":
                 codigoPais = "+52";
+                break;
             case "1661":
                 codigoPais = "+598";
+                break;
             case "Z001":
                 codigoPais = "+598";
                 break;
@@ -9563,8 +9536,8 @@ public class SolicitudRacksActivity extends AppCompatActivity {
                 return true;
 
         }
-        PreferenceManager.getDefaultSharedPreferences(context).edit().putString("CODIGO_PAIS",codigoPais).apply();
-        String numero = (String)v;
+        PreferenceManager.getDefaultSharedPreferences(context).edit().putString("CODIGO_PAIS", codigoPais).apply();
+        String numero = (String) v;
         boolean valido = !TextUtils.isEmpty(numero) && Patterns.PHONE.matcher(numero).matches();
         return valido;
     }

@@ -240,6 +240,9 @@ public class TransmisionEncuestaServidor extends AsyncTask<Void,String,Void> {
             }
         }
         catch (Exception e){
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             xceptionFlag = true;
             errorFlag = e.getMessage();
             e.printStackTrace();

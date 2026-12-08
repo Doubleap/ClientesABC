@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Skeleton based on requested Coca-Cola FEMSA credit approval form.
+     Continue adding rows as needed. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <ScrollView
+        android:id="@+id/scroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_weight="9"
+        android:layout_margin="0dp">
+
+        <LinearLayout
+            android:id="@+id/documento"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="12dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:padding="0dp">
+            <ImageView
+                android:id="@+id/femsa_logo"
+                android:layout_width="114dp"
+                android:layout_height="70dp"
+                android:adjustViewBounds="true"
+                android:src="@drawable/femsa_logo" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="0dp">
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="PREAPROBACIÓN DE CRÉDITO"
+                android:textStyle="bold"
+                android:textSize="18sp"
+                android:gravity="center"/>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="CLIENTES DE CRÉDITO INFORMAL - PROYECTO CRÉDITO 360"
+                android:gravity="center"
+                android:textSize="14sp"
+                android:textStyle="bold"/>
+            </LinearLayout>
+        </LinearLayout>
+            <TextView
+                android:id="@+id/txtIntro"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/credito360_intro"
+                android:justificationMode="inter_word"
+                android:paddingTop="8dp"/>
+
+            <TableLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:stretchColumns="1"
+                android:paddingBottom="10dp">
+
+                <TableRow>
+                    <TextView android:text="Código" android:background="@drawable/table_cell" android:padding="6dp"/>
+
+                    <TextView
+                        android:id="@+id/txtCodigo"
+                        android:background="@drawable/table_cell"
+                        android:padding="6dp" />
+                </TableRow>
+
+                <TableRow>
+                    <TextView android:text="Nombre" android:background="@drawable/table_cell" android:padding="6dp"/>
+                    <TextView android:id="@+id/txtNombre" android:background="@drawable/table_cell" android:padding="6dp"/>
+                </TableRow>
+
+                <TableRow>
+                    <TextView android:text="Identificación" android:background="@drawable/table_cell" android:padding="6dp"/>
+                    <TextView android:id="@+id/txtIdentificacion" android:background="@drawable/table_cell" android:padding="6dp"/>
+                </TableRow>
+                <TableRow>
+                    <TextView android:text="Correo Electrónico" android:background="@drawable/table_cell" android:padding="6dp"/>
+                    <TextView android:id="@+id/txtCorreo" android:background="@drawable/table_cell" android:padding="6dp"/>
+                </TableRow>
+                <TableRow>
+                    <TextView android:text="Teléfono" android:background="@drawable/table_cell" android:padding="6dp"/>
+                    <TextView android:id="@+id/txtTelefono" android:background="@drawable/table_cell" android:padding="6dp"/>
+                </TableRow>
+                <TableRow>
+                    <TextView android:text="Dirección" android:background="@drawable/table_cell" android:padding="6dp"/>
+                    <TextView android:id="@+id/txtDireccion" android:background="@drawable/table_cell" android:padding="6dp"/>
+                </TableRow>
+                <TableRow>
+                    <TextView android:text="Cupo" android:background="@drawable/table_cell" android:padding="6dp"/>
+                    <TextView android:id="@+id/txtCupo" android:background="@drawable/table_cell" android:padding="6dp"/>
+                </TableRow>
+            </TableLayout>
+
+            <CheckBox
+                android:id="@+id/chkWallet"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:enabled="true"
+                android:paddingTop="10dp"
+                android:text="El pago del crédito únicamente será a través de la wallet"/>
+
+            <CheckBox
+                android:id="@+id/chkCondPago"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:enabled="true"
+                android:text="Condición de pago del crédito en 8 días"/>
+
+            <CheckBox
+                android:id="@+id/chkLectura"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:enabled="true"
+                android:text="Leí la autorización y declaración de origen y destino de fondos (Ver texto legal detallado abajo)"/>
+
+            <TextView
+                android:id="@+id/txtLegal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/credito360_legal"
+                android:paddingTop="12dp"
+                android:justificationMode="inter_word"/>
+
+            <LinearLayout
+                android:id="@+id/canvasLL"
+                android:layout_width="match_parent"
+                android:layout_height="220dp"
+                android:background="@drawable/canvas_background"/>
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="20dp"
+                android:singleLine="true"
+                android:text="Firma del Cliente"
+                android:textAlignment="center"
+                android:textColor="@color/black"
+                android:background="@color/sinFormularios"
+                />
+        </LinearLayout>
+    </ScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_weight="2"
+        android:layout_marginBottom="0dp"
+        android:layout_marginTop="0dp"
+        android:layout_marginStart="0dp"
+        android:orientation="horizontal"
+        android:layout_gravity="bottom"
+        android:background="@drawable/squared_textbackground"
+        >
+
+        <Button
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:id="@+id/btnclear"
+            android:text="@string/limpiar"
+            />
+
+        <Button
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:id="@+id/btnsave"
+            android:text="@string/aceptar"/>
+        <Button
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:id="@+id/btnzoomin"
+            android:text="@string/signo_mas"/>
+        <Button
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:id="@+id/btnzoomout"
+            android:text="@string/signo_menos"/>
+    </LinearLayout>
+</LinearLayout>

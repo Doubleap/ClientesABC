@@ -84,6 +84,9 @@ public class PruebaConexionServidor extends AsyncTask<Void,Void,Void> {
             }
         }
         catch (Exception e){
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             messageFlag = e.getMessage();
             xceptionFlag = true;
             e.printStackTrace();

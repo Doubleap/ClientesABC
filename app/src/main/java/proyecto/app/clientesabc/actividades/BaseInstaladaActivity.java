@@ -1241,19 +1241,14 @@ public class BaseInstaladaActivity extends AppCompatActivity implements Locacion
                     String type = cR.getType(uri);
                     String name = ManejadorAdjuntos.getFileName(cR, uri);
                     byte[] inputData = ManejadorAdjuntos.getBytes(iStream);
-                    File file = null;
-                    try {
-                        file = new File(getExternalFilesDir(null).getAbsolutePath());
-                        if (!file.exists()) {
-                            file.createNewFile();
-                        }
-                        FileOutputStream fos = new FileOutputStream(file + "//" + name);
+                    File file = new File(getFilesDir(), name);
+
+                    try (FileOutputStream fos = new FileOutputStream(file)) {
                         fos.write(inputData);
-                        fos.close();
                     } catch (Exception e) {
                         Log.e("thumbnail", e.getMessage());
                     }
-                    File file2 = new File(getExternalFilesDir(null).getAbsolutePath() + "//" + name);
+                    File file2 = new File(getFilesDir(), name);
                     String filePath = file2.getPath();
                     image = BitmapFactory.decodeFile(filePath);
 
@@ -1303,7 +1298,7 @@ public class BaseInstaladaActivity extends AppCompatActivity implements Locacion
                 try {
                     ContentResolver cR = getContentResolver();
                     String type = cR.getType(uri);
-                    String name = ManejadorAdjuntos.getFileName(cR, uri);
+                    /*String name = ManejadorAdjuntos.getFileName(cR, uri);
                     byte[] inputData = ManejadorAdjuntos.getBytes(iStream);
                     File file = null;
                     try {
@@ -1316,7 +1311,36 @@ public class BaseInstaladaActivity extends AppCompatActivity implements Locacion
                         fos.close();
                     } catch (Exception e) {
                         Log.e("thumbnail", e.getMessage());
+                    }*/
+                    String name = ManejadorAdjuntos.getFileName(cR, uri);
+                    byte[] inputData = ManejadorAdjuntos.getBytes(iStream);
+
+                    try {
+                        File externalDir = getExternalFilesDir(null);
+
+                        if (externalDir == null) {
+                            Log.e("thumbnail", "External files directory is unavailable");
+                            return;
+                        }
+
+                        File file = new File(externalDir, name);
+
+                        String externalPath = externalDir.getCanonicalPath();
+                        String filePath = file.getCanonicalPath();
+
+                        if (!filePath.startsWith(externalPath + File.separator)) {
+                            Log.e("thumbnail", "Invalid file path");
+                            return;
+                        }
+
+                        try (FileOutputStream fos = new FileOutputStream(file)) {
+                            fos.write(inputData);
+                        }
+
+                    } catch (IOException e) {
+                        Log.e("thumbnail", "Error saving file", e);
                     }
+
                     File file2 = new File(getExternalFilesDir(null).getAbsolutePath() + "//" + name);
 
                     BitmapFactory.Options options = new BitmapFactory.Options();

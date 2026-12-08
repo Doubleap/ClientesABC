@@ -9,6 +9,7 @@ buildscript {
     }
     dependencies {
         classpath 'com.android.tools.build:gradle:7.1.2'
+        classpath "org.sonarsource.scanner.gradle:sonarqube-gradle-plugin:6.0.1.5171"
         // NOTE: Do not place your application dependencies here; they belong
         // in the individual module build.gradle files
     }
@@ -24,4 +25,14 @@ allprojects {
 }
 task clean(type: Delete) {
     delete rootProject.buildDir
+}
+
+apply plugin: 'org.sonarqube'
+sonar {
+    properties {
+        property "sonar.projectKey", "ClientesABC-Android"
+        property "sonar.projectName", "ClientesABC Android"
+        property "sonar.host.url", "http://localhost:9011"
+        property "sonar.scanner.javaExePath", "C:\\Program Files\\Eclipse Adoptium\\jdk-21.0.12.101-hotspot\\bin\\java.exe"
+    }
 }

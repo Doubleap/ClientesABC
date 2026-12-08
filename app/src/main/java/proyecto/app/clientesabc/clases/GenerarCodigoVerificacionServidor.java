@@ -195,6 +195,9 @@ public class GenerarCodigoVerificacionServidor extends AsyncTask<Void,String,Str
             }
         }
         catch (Exception e){
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             xceptionFlag = true;
             messageFlag = e.getMessage();
             e.printStackTrace();

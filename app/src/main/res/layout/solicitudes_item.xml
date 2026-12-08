@@ -24,6 +24,7 @@
             android:paddingRight="@dimen/activity_horizontal_margin"
             android:paddingTop="@dimen/margin_small"
             android:paddingBottom="@dimen/margin_medium">
+
             <TextView
                 android:id="@+id/textViewHead"
                 android:layout_width="wrap_content"
@@ -49,12 +50,13 @@
                 android:layout_below="@id/codigo"
                 android:text="Andres Aymerich Panayotty asdsadsds dfdgdfgdfgddf"
                 android:textAppearance="?android:textAppearanceSmall" />
+
             <TextView
                 android:id="@+id/tipo_solicitud"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginLeft="10dp"
                 android:layout_below="@+id/textViewDesc"
+                android:layout_marginLeft="10dp"
                 android:text="INCLUSION MA BLA BLA BLA"
                 android:textAppearance="?android:textAppearanceSmall" />
             <TextView
@@ -91,16 +93,17 @@
                 android:layout_margin="6dp"
                 android:background="@drawable/circulo_status_cliente"
                 />
+
             <ImageView
                 android:id="@+id/textViewOptions"
                 android:layout_width="wrap_content"
                 android:layout_height="25dp"
-                android:layout_marginTop="@dimen/margin_medium"
-                android:text="Cancelar"
-                android:textAlignment="center"
                 android:layout_below="@+id/estado_text"
                 android:layout_alignParentRight="true"
-                android:background="@drawable/icon_menu"/>
+                android:layout_marginTop="@dimen/margin_medium"
+                android:background="@drawable/icon_menu"
+                android:text="Cancelar"
+                android:textAlignment="center" />
         </RelativeLayout>
 
     </androidx.cardview.widget.CardView>

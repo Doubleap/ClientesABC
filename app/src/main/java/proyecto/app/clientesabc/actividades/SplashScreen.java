@@ -68,6 +68,7 @@ public class SplashScreen extends AppCompatActivity {
                     startActivity(intent);
                     SplashScreen.this.finish();
                 } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
                     // do nothing
                 } finally {
                     SplashScreen.this.finish();

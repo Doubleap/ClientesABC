@@ -21,6 +21,8 @@ import android.database.sqlite.SQLiteDatabase;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
 import android.os.AsyncTask;
 import android.os.Build;
@@ -78,6 +80,7 @@ import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.PopupWindow;
 import android.widget.ProgressBar;
 import android.widget.RelativeLayout;
 import android.widget.Spinner;
@@ -146,17 +149,21 @@ import proyecto.app.clientesabc.clases.GenerarCodigoVerificacionAPI;
 import proyecto.app.clientesabc.clases.GenerarCodigoVerificacionCorreoAPI;
 import proyecto.app.clientesabc.clases.GenerarCodigoVerificacionCorreoServidor;
 import proyecto.app.clientesabc.clases.GenerarCodigoVerificacionServidor;
+import proyecto.app.clientesabc.clases.GooglePlacesService;
 import proyecto.app.clientesabc.clases.Haversine;
 import proyecto.app.clientesabc.clases.ManejadorAdjuntos;
 import proyecto.app.clientesabc.clases.SearchableSpinner;
 import proyecto.app.clientesabc.clases.Validaciones;
 import proyecto.app.clientesabc.clases.ValidarFlujoClienteAPI;
 import proyecto.app.clientesabc.clases.ValidarFlujoClienteServidor;
+import proyecto.app.clientesabc.interfaces.GooglePlacesCallback;
 import proyecto.app.clientesabc.modelos.Adjuntos;
 import proyecto.app.clientesabc.modelos.Banco;
 import proyecto.app.clientesabc.modelos.Comentario;
 import proyecto.app.clientesabc.modelos.Contacto;
+import proyecto.app.clientesabc.modelos.DireccionGoogle;
 import proyecto.app.clientesabc.modelos.EditTextDatePicker;
+import proyecto.app.clientesabc.modelos.GooglePlacePrediction;
 import proyecto.app.clientesabc.modelos.Horarios;
 import proyecto.app.clientesabc.modelos.Impuesto;
 import proyecto.app.clientesabc.modelos.Interlocutor;
@@ -262,6 +269,14 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
     public static PendingIntent deliveredPI;
     public static Long startDateMillis = null;
     public static Long endDateMillis = null;
+
+    private PopupWindow googlePlacesPopup;
+    private ArrayList<GooglePlacePrediction> googlePlacesPredictions = new ArrayList<>();
+    private String googlePlacesSessionToken;
+    private final Handler googlePlacesHandler = new Handler(Looper.getMainLooper());
+    private Runnable googlePlacesSearchRunnable;
+    private int googlePlacesRequestId = 0;
+    private boolean googlePlacesSelecting = false;
 
     @SuppressLint("ResourceType")
     @Override
@@ -671,7 +686,7 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                         }
                         if(horariosSolicitud.size() > 0) {
                             String errorHorarios = ValidarHorarios(horariosSolicitud);
-                            if (errorHorarios != "") {
+                            if (!errorHorarios.equals("")) {
                                 numErrores++;
                                 mensajeError += errorHorarios;
                             }
@@ -787,6 +802,372 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
             }
         });
         manejadorAdjuntos = new ManejadorAdjuntos(mPhotoUri, mDBHelper, adjuntosSolicitud, modificable, firma, GUID, tb_adjuntos, mapeoCamposDinamicos,  getApplicationContext(),SolicitudModificacionActivity.this,cropImage);
+    }
+
+    void configurarGooglePlaces(final MaskedEditText editText) {
+
+        googlePlacesSessionToken = GooglePlacesService.newSession();
+
+        configurarGooglePlacesFocus(editText);
+        configurarGooglePlacesTextWatcher(editText);
+    }
+
+    private void configurarGooglePlacesFocus(final MaskedEditText editText) {
+
+        editText.setOnFocusChangeListener((v, hasFocus) -> {
+
+            if (hasFocus) {
+                return;
+            }
+
+            cancelarBusquedaGooglePlaces();
+            ocultarGooglePlacesPopup();
+        });
+    }
+
+    private void configurarGooglePlacesTextWatcher(final MaskedEditText editText) {
+
+        editText.addTextChangedListener(new TextWatcher() {
+
+            private boolean updatingText = false;
+
+            @Override
+            public void beforeTextChanged(
+                    CharSequence s,
+                    int start,
+                    int count,
+                    int after) {
+            }
+
+            @Override
+            public void onTextChanged(
+                    CharSequence s,
+                    int start,
+                    int before,
+                    int count) {
+
+                if (updatingText || googlePlacesSelecting) {
+                    return;
+                }
+
+                procesarCambioTextoGooglePlaces(editText, s.toString().trim());
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+            }
+        });
+    }
+
+    private void procesarCambioTextoGooglePlaces(
+            final MaskedEditText editText,
+            final String input) {
+
+        cancelarBusquedaGooglePlaces();
+
+        if (input.length() < 3) {
+            ocultarGooglePlacesPopup();
+            return;
+        }
+
+        programarBusquedaGooglePlaces(editText, input);
+    }
+
+    private void cancelarBusquedaGooglePlaces() {
+
+        googlePlacesRequestId++;
+
+        if (googlePlacesSearchRunnable != null) {
+            googlePlacesHandler.removeCallbacks(googlePlacesSearchRunnable);
+            googlePlacesSearchRunnable = null;
+        }
+    }
+
+    private void programarBusquedaGooglePlaces(
+            final MaskedEditText editText,
+            final String input) {
+
+        final int requestId = ++googlePlacesRequestId;
+
+        googlePlacesSearchRunnable = () ->
+                ejecutarBusquedaGooglePlaces(editText, input, requestId);
+
+        googlePlacesHandler.postDelayed(
+                googlePlacesSearchRunnable,
+                350
+        );
+    }
+
+    private void ejecutarBusquedaGooglePlaces(
+            final MaskedEditText editText,
+            final String input,
+            final int requestId) {
+
+        GooglePlacesService.autocomplete(
+                input,
+                googlePlacesSessionToken,
+                "UY",
+                "es",
+                crearGooglePlacesCallback(editText, requestId)
+        );
+    }
+
+    private GooglePlacesCallback crearGooglePlacesCallback(
+            final MaskedEditText editText,
+            final int requestId) {
+
+        return new GooglePlacesCallback() {
+
+            @Override
+            public void onAutocomplete(
+                    List<GooglePlacePrediction> predictions) {
+
+                if (requestId != googlePlacesRequestId) {
+                    return;
+                }
+
+                actualizarGooglePlacesPopup(editText, predictions);
+            }
+
+            @Override
+            public void onDetails(DireccionGoogle direccion) {
+            }
+
+            @Override
+            public void onError(String error) {
+
+                if (requestId != googlePlacesRequestId) {
+                    return;
+                }
+
+                Log.e("GOOGLE_PLACES", error);
+
+                runOnUiThread(() -> ocultarGooglePlacesPopup());
+            }
+        };
+    }
+
+    private void actualizarGooglePlacesPopup(
+            final MaskedEditText editText,
+            List<GooglePlacePrediction> predictions) {
+
+        runOnUiThread(() -> {
+
+            googlePlacesPredictions.clear();
+
+            if (predictions != null) {
+                googlePlacesPredictions.addAll(predictions);
+            }
+
+            mostrarGooglePlacesPopup(editText);
+        });
+    }
+    private void mostrarGooglePlacesPopup(final MaskedEditText editText) {
+
+        if (googlePlacesPredictions == null || googlePlacesPredictions.isEmpty()) {
+            ocultarGooglePlacesPopup();
+            return;
+        }
+
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(0, 6, 0, 6);
+
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.WHITE);
+        bg.setCornerRadius(18);
+        container.setBackground(bg);
+        container.setElevation(12);
+
+        for (int i = 0; i < googlePlacesPredictions.size(); i++) {
+
+            GooglePlacePrediction p = googlePlacesPredictions.get(i);
+            LinearLayout item = new LinearLayout(this);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setPadding(20, 14, 20, 14);
+            GradientDrawable normal = new GradientDrawable();
+            normal.setColor(Color.WHITE);
+
+            GradientDrawable pressed = new GradientDrawable();
+            pressed.setColor(Color.rgb(225, 232, 250));
+            GradientDrawable hovered = new GradientDrawable();
+            hovered.setColor(Color.rgb(135, 142, 250));
+
+            StateListDrawable states = new StateListDrawable();
+            states.addState(new int[]{android.R.attr.state_pressed}, pressed);
+            states.addState(new int[]{android.R.attr.state_hovered}, hovered);
+            states.addState(new int[]{}, normal);
+
+            item.setBackground(states);
+
+            TextView main = new TextView(this);
+            main.setText(p.getMainText());
+            main.setTextSize(16);
+            main.setTextColor(Color.rgb(30, 30, 30));
+
+            TextView secondary = new TextView(this);
+            secondary.setText(p.getSecondaryText());
+            secondary.setTextSize(13);
+            secondary.setTextColor(Color.GRAY);
+
+            item.addView(main);
+            if (p.getSecondaryText() != null && !p.getSecondaryText().isEmpty())
+                item.addView(secondary);
+
+            final GooglePlacePrediction selected = p;
+            item.setOnClickListener(v -> {
+                /*googlePlacesSelecting = true;
+                ocultarGooglePlacesPopup();
+                editText.setText(selected.getMainText());
+                editText.setSelection(editText.length());
+                obtenerGooglePlacesDetails(editText, selected);
+                googlePlacesSelecting = false;*/
+                googlePlacesSelecting = true;
+
+                googlePlacesRequestId++;
+
+                if (googlePlacesSearchRunnable != null) {
+                    googlePlacesHandler.removeCallbacks(googlePlacesSearchRunnable);
+                    googlePlacesSearchRunnable = null;
+                }
+
+                ocultarGooglePlacesPopup();
+
+                editText.setText(selected.getMainText());
+                editText.setSelection(editText.length());
+                obtenerGooglePlacesDetails(editText, selected);
+                googlePlacesSelecting = false;
+            });
+
+            container.addView(item);
+
+            if (i < googlePlacesPredictions.size() - 1) {
+                View separator = new View(this);
+
+                LinearLayout.LayoutParams separatorParams =
+                        new LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.MATCH_PARENT,
+                                1
+                        );
+
+                separator.setLayoutParams(separatorParams);
+                separator.setBackgroundColor(Color.rgb(220, 220, 220));
+
+                container.addView(separator);
+            }
+        }
+
+        ocultarGooglePlacesPopup();
+
+        googlePlacesPopup = new PopupWindow(
+                container,
+                editText.getWidth(),
+                dp(250),
+                true
+        );
+
+        googlePlacesPopup.setBackgroundDrawable(bg);
+        googlePlacesPopup.setOutsideTouchable(true);
+        googlePlacesPopup.setElevation(12);
+        googlePlacesPopup.showAsDropDown(editText, 0, 4);
+    }
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + .5f);
+    }
+    private void obtenerGooglePlacesDetails(final MaskedEditText editText, GooglePlacePrediction prediction) {
+
+        if (prediction == null || prediction.getPlaceId() == null) {
+            return;
+        }
+
+        GooglePlacesService.getDetails(
+                prediction.getPlaceId(),
+                googlePlacesSessionToken,
+                "es",
+                "UY",
+                new GooglePlacesCallback() {
+
+                    @Override
+                    public void onAutocomplete(List<GooglePlacePrediction> predictions) {
+                    }
+
+                    @Override
+                    public void onDetails(DireccionGoogle direccion) {
+
+                        runOnUiThread(() -> {
+
+                            ocultarGooglePlacesPopup();
+
+                            if (direccion == null) {
+                                return;
+                            }
+
+                            editText.setText(direccion.getDireccion());//STREET UY
+                            // Aquí vamos a llenar los demás campos
+                            // de tu formulario.
+                            procesarDireccionGoogle(direccion);
+                        });
+                    }
+
+                    @Override
+                    public void onError(String error) {
+
+                        Log.e("GOOGLE_PLACES", error);
+
+                        runOnUiThread(() -> {
+                            ocultarGooglePlacesPopup();
+                        });
+                    }
+                }
+        );
+    }
+    private void procesarDireccionGoogle(DireccionGoogle direccion) {
+
+        if (direccion == null) {
+            return;
+        }
+
+        MaskedEditText latitud = ((MaskedEditText) mapeoCamposDinamicos.get("W_CTE-ZZCRMA_LAT"));
+        MaskedEditText longitud = ((MaskedEditText) mapeoCamposDinamicos.get("W_CTE-ZZCRMA_LONG"));
+        MaskedEditText codigo_postal = ((MaskedEditText) mapeoCamposDinamicos.get("W_CTE-PSTLZ"));
+        MaskedEditText codigo_postal2 = ((MaskedEditText) mapeoCamposDinamicos.get("W_CTE-POST_CODE2"));
+        MaskedEditText localidad = ((MaskedEditText) mapeoCamposDinamicos.get("W_CTE-PO_BOX_LOC"));
+        Spinner departamento = ((Spinner) mapeoCamposDinamicos.get("W_CTE-REGION"));
+        MaskedEditText municipio = ((MaskedEditText) mapeoCamposDinamicos.get("W_CTE-ORT01"));
+
+        if(latitud != null){
+            latitud.setText(direccion.getLatitudString());
+        }
+        if(longitud != null){
+            longitud.setText(direccion.getLongitudString());
+        }
+        if(codigo_postal != null){
+            codigo_postal.setText(direccion.getCodigoPostal());
+        }
+        if(codigo_postal2 != null){
+            codigo_postal2.setText(direccion.getCodigoPostal());
+        }
+        if(localidad != null){
+            localidad.setText(direccion.getLocalidad());
+        }
+        if(departamento != null){
+            departamento.setSelection(VariablesGlobales.getIndex(departamento,direccion.getCodigoDepartamento()));
+        }
+        if(municipio != null){
+            municipio.setText(direccion.getMunicipio());
+        }
+
+        googlePlacesSessionToken = GooglePlacesService.newSession();
+    }
+    private void ocultarGooglePlacesPopup() {
+
+        if (googlePlacesPopup != null
+                && googlePlacesPopup.isShowing()) {
+
+            googlePlacesPopup.dismiss();
+        }
+
+        googlePlacesPopup = null;
     }
     @Override
     public void onBackPressed() {
@@ -1260,7 +1641,7 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                             case "Z001":
                                 Spinner gec = (Spinner)mapeoCamposDinamicos.get("W_CTE-KLABC");
                                 if(gec != null)
-                                    filtroxPais += " AND kvgr3 = '"+((OpcionSpinner)gec.getSelectedItem()).getId().trim()+"'";
+                                    filtroxPais += " AND trim(kvgr3) = '"+((OpcionSpinner)gec.getSelectedItem()).getId().trim()+"'";
                                 Spinner bzirk_sel = (Spinner)mapeoCamposDinamicos.get("W_CTE-BZIRK");
                                 if(bzirk_sel != null)
                                     filtroxPais += " AND bzirk = '"+((OpcionSpinner)bzirk_sel.getSelectedItem()).getId().trim()+"'";
@@ -1590,7 +1971,7 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                                         case "Z001":
                                             Spinner gec = (Spinner)mapeoCamposDinamicos.get("W_CTE-KLABC");
                                             if(gec != null)
-                                                filtroxPais = " AND kvgr3 = '"+((OpcionSpinner)gec.getSelectedItem()).getId().trim()+"'";
+                                                filtroxPais = " AND trim(kvgr3) = '"+((OpcionSpinner)gec.getSelectedItem()).getId().trim()+"'";
                                             Spinner bzirk_sel = (Spinner)mapeoCamposDinamicos.get("W_CTE-BZIRK");
                                             if(bzirk_sel != null)
                                                 filtroxPais += " AND bzirk = '"+((OpcionSpinner)bzirk_sel.getSelectedItem()).getId().trim()+"'";
@@ -1625,9 +2006,10 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                                             }
                                         }
                                         if (solicitudSeleccionada.size() == 0) {
+                                            Spinner cs_old = (Spinner)mapeoCamposDinamicosOld.get("W_CTE-VWERK");
                                             if(!valor_zt.equals("")) {
                                                 //Si no existe la opcion, crear la opcion para garantizar AL MENOS no perder el valor que viene de SAP.
-                                                if(VariablesGlobales.getIndex(zona_transporte, valor_zt) == -1  && !tipoSolicitud.equals("71")){
+                                                if(VariablesGlobales.getIndex(zona_transporte, valor_zt) == -1  && !tipoSolicitud.equals("71") && (cs_old != null && valor_centro_suministro.equals(((OpcionSpinner)cs_old.getSelectedItem()).getId().trim()))){
                                                     ArrayAdapter<OpcionSpinner> dataAdapter = ((ArrayAdapter<OpcionSpinner>) zona_transporte.getAdapter());
                                                     OpcionSpinner opcionSAP = new OpcionSpinner(valor_zt,valor_zt +" - "+ valor_zt);
                                                     dataAdapter.add(opcionSAP);
@@ -1636,11 +2018,19 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                                                 zona_transporte.setSelection(VariablesGlobales.getIndex(zona_transporte, valor_zt));
                                             }
 
-                                            Spinner cs_old = (Spinner)mapeoCamposDinamicosOld.get("W_CTE-VWERK");
+
                                             if(cs_old != null && !valor_centro_suministro.equals(((OpcionSpinner)cs_old.getSelectedItem()).getId().trim())) {
                                                 int indiceReparto = VariablesGlobales.getIndiceTipoVisita(visitasSolicitud, "ZDD");
-                                                if(indiceReparto != -1)
-                                                    visitasSolicitud.get(indiceReparto).setRuta("");
+                                                if(indiceReparto != -1) {
+                                                    boolean limpiar_ruta_reparto = true;
+                                                    for (int j = 0; j < rutas_reparto.size(); j++) {
+                                                        if(rutas_reparto.get(j).getId().equals(visitasSolicitud.get(indiceReparto).getRuta())){
+                                                            limpiar_ruta_reparto = false;
+                                                        }
+                                                    }
+                                                    if(limpiar_ruta_reparto)
+                                                        visitasSolicitud.get(indiceReparto).setRuta("");
+                                                }
                                                 tb_visitas.setDataAdapter(new VisitasTableAdapter(getContext(), visitasSolicitud));
                                             }else if(cs_old != null && valor_centro_suministro.equals(((OpcionSpinner)cs_old.getSelectedItem()).getId().trim())){
                                                 Spinner zona_transporte_old = (Spinner)mapeoCamposDinamicosOld.get("W_CTE-LZONE");
@@ -1726,23 +2116,9 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                     }
                     if(campos.get(i).get("campo").trim().equals("W_CTE-KVGR5")){
                         //TODO aqui se debe cambiar si se quiere trabajar con diferentes tipos de 'PR'
-                        if(solicitudSeleccionada.size() == 0){
-                            /*combo.setSelection(VariablesGlobales.getIndex(combo, "PR"));
-                            if(PreferenceManager.getDefaultSharedPreferences(getContext()).getString("W_CTE_TIPORUTA","ZPV").toString().equals("ZAT")){
-                                combo.setSelection(VariablesGlobales.getIndex(combo, "GV"));
-                            }
-                            if(PreferenceManager.getDefaultSharedPreferences(getContext()).getString("W_CTE_TIPORUTA","ZPV").toString().equals("ZTV")){
-                                combo.setSelection(VariablesGlobales.getIndex(combo, "TA"));
-                            }
-                            if(PreferenceManager.getDefaultSharedPreferences(getContext()).getString("W_CTE_TIPORUTA","ZPV").toString().equals("ZJV")){
-                                combo.setSelection(VariablesGlobales.getIndex(combo, "PE"));
-                            }*/
-                            combo.setEnabled(false);
-                            combo.setBackground(getResources().getDrawable(R.drawable.spinner_background_disabled, null));
-                        }else{
-                            combo.setEnabled(false);
-                            combo.setBackground(getResources().getDrawable(R.drawable.spinner_background_disabled, null));
-                        }
+                        combo.setEnabled(false);
+                        combo.setBackground(getResources().getDrawable(R.drawable.spinner_background_disabled, null));
+
                         int finalI1 = i;
                         combo.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
                             @Override
@@ -2523,7 +2899,7 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                                         case "Z001":
                                             Spinner gec = (Spinner)mapeoCamposDinamicos.get("W_CTE-KLABC");
                                             if(gec != null)
-                                                filtroxPais = " AND kvgr3 = '"+((OpcionSpinner)gec.getSelectedItem()).getId().trim()+"'";
+                                                filtroxPais = " AND trim(kvgr3) = '"+((OpcionSpinner)gec.getSelectedItem()).getId().trim()+"'";
                                             Spinner bzirk_sel = (Spinner)mapeoCamposDinamicos.get("W_CTE-BZIRK");
                                             if(bzirk_sel != null)
                                                 filtroxPais += " AND bzirk = '"+((OpcionSpinner)bzirk_sel.getSelectedItem()).getId().trim()+"'";
@@ -2625,7 +3001,7 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                                         case "Z001":
                                             Spinner gec = (Spinner)mapeoCamposDinamicos.get("W_CTE-KLABC");
                                             if(gec != null)
-                                                filtroxPais = " AND kvgr3 = '"+((OpcionSpinner)gec.getSelectedItem()).getId().trim()+"'";
+                                                filtroxPais = " AND trim(kvgr3) = '"+((OpcionSpinner)gec.getSelectedItem()).getId().trim()+"'";
                                             Spinner bzirk_sel = (Spinner)mapeoCamposDinamicos.get("W_CTE-BZIRK");
                                             if(bzirk_sel != null)
                                                 filtroxPais += " AND bzirk = '"+((OpcionSpinner)bzirk_sel.getSelectedItem()).getId().trim()+"'";
@@ -2776,10 +3152,8 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                     // Atributos del Texto a crear
                     //TableLayout.LayoutParams lp =  new TableLayout.LayoutParams(0, TableLayout.LayoutParams.WRAP_CONTENT,0.5f);
                     TableRow.LayoutParams lp = new TableRow.LayoutParams(TableRow.LayoutParams.MATCH_PARENT, TableRow.LayoutParams.WRAP_CONTENT);
-                    if(campos.get(i).get("modificacion").trim().equals("2") || campos.get(i).get("modificacion").trim().equals("11") || campos.get(i).get("modificacion").trim().equals("10"))
-                        lp.setMargins(0, 15, 0, 15);
-                    else
-                        lp.setMargins(0, 15, 0, 15);
+                    lp.setMargins(0, 15, 0, 15);
+
                     et.setLayoutParams(lp);
                     et.setPadding(20, 5, 20, 5);
                     Drawable d = getResources().getDrawable(R.drawable.textbackground, null);
@@ -3545,6 +3919,14 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                         });
                         et.setText(et.getText().toString().replace(",","."));
                     }
+
+                    if(campos.get(i).get("campo").trim().equals("W_CTE-STREET") || (campos.get(i).get("nombre") != null && campos.get(i).get("nombre").toLowerCase().contains("googleplaces")) && modificable) {
+                        SolicitudModificacionActivity activity = (SolicitudModificacionActivity) getActivity();
+                        if (activity != null) {
+                            activity.configurarGooglePlaces(et);
+                        }
+                    }
+
                     if(campos.get(i).get("campo").trim().equals("W_CTE-COMENTARIOS")){
                         et.setSingleLine(false);
                         et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
@@ -3724,11 +4106,7 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                 combo.setBackground(d);
                 combo.setAdapter(dataAdapter);
                 if(solicitudSeleccionada.size() == 0) {
-                    if(dataAdapter.getCount() > 1) {
-                        combo.setSelection(0);
-                    }else{
-                        combo.setSelection(0);
-                    }
+                    combo.setSelection(0);
                 }else{
                     combo.setSelection(VariablesGlobales.getIndex(combo,solicitudSeleccionada.get(0).get("SIGUIENTE_APROBADOR").trim()));
                     if(!solicitudSeleccionada.get(0).get("ESTADO").trim().equals("Nuevo") && !solicitudSeleccionada.get(0).get("ESTADO").trim().equals("Incidencia") && !solicitudSeleccionada.get(0).get("ESTADO").trim().equals("Modificado")){
@@ -3930,14 +4308,20 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
             String telefonoRecibe = "";
             String conceptoEntrega = "";
             String periodoValidez ="";
-            if(((MaskedEditText)mapeoCamposDinamicos.get("W_CTE-TEL_NUMBER")) != null)
-                telefonoRecibe = ((MaskedEditText)mapeoCamposDinamicos.get("W_CTE-TEL_NUMBER")).getText().toString().trim();
-            if(((MaskedEditText)mapeoCamposDinamicos.get("W_CTE-TEL_NUMBER2")) != null && ((MaskedEditText)mapeoCamposDinamicos.get("W_CTE-TEL_NUMBER2")).getText().toString().trim() != "")
-                telefonoRecibe += " / "+((MaskedEditText)mapeoCamposDinamicos.get("W_CTE-TEL_NUMBER2")).getText().toString();
-            if(((Spinner)mapeoCamposDinamicos.get("W_CTE-IN_CONCEPTO_ENTREGA")) != null && ((OpcionSpinner)((Spinner)mapeoCamposDinamicos.get("W_CTE-IN_CONCEPTO_ENTREGA")).getSelectedItem()).getId() != "")
-                conceptoEntrega = ((OpcionSpinner)((Spinner)mapeoCamposDinamicos.get("W_CTE-IN_CONCEPTO_ENTREGA")).getSelectedItem()).getName().split(" - ")[1];
-            if(((Spinner)mapeoCamposDinamicos.get("W_CTE-IN_PERIODO_VALIDEZ")) != null && ((OpcionSpinner)((Spinner)mapeoCamposDinamicos.get("W_CTE-IN_PERIODO_VALIDEZ")).getSelectedItem()).getId() != "")
-                periodoValidez = ((OpcionSpinner)((Spinner)mapeoCamposDinamicos.get("W_CTE-IN_PERIODO_VALIDEZ")).getSelectedItem()).getName().split(" - ")[1];
+            MaskedEditText telnumber = ((MaskedEditText)mapeoCamposDinamicos.get("W_CTE-TEL_NUMBER"));
+            MaskedEditText telnumber2 = ((MaskedEditText)mapeoCamposDinamicos.get("W_CTE-TEL_NUMBER2"));
+            Spinner conceptoentrega = ((Spinner)mapeoCamposDinamicos.get("W_CTE-IN_CONCEPTO_ENTREGA"));
+            Spinner periodovalidez = ((Spinner)mapeoCamposDinamicos.get("W_CTE-IN_PERIODO_VALIDEZ"));
+
+            if(telnumber != null)
+                telefonoRecibe = telnumber.getText().toString().trim();
+            if(telnumber2 != null && !telnumber2.getText().toString().trim().equals(""))
+                telefonoRecibe += " / "+telnumber2.getText().toString();
+            if(conceptoentrega != null && !((OpcionSpinner)conceptoentrega.getSelectedItem()).getId().equals(""))
+                conceptoEntrega = ((OpcionSpinner)conceptoentrega.getSelectedItem()).getName().split(" - ")[1];
+            if(periodovalidez != null && !((OpcionSpinner)periodovalidez.getSelectedItem()).getId().equals(""))
+                periodoValidez = ((OpcionSpinner)periodovalidez.getSelectedItem()).getName().split(" - ")[1];
+
             String mensajeError = "";
             //Validar datos llenos para el llenado automatico del documento a firmar
             if(numeroTarjeta.length() == 0){
@@ -3961,7 +4345,7 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
             if(telefonoRecibe.length() == 0){
                 mensajeError += "- Teléfono\n";
             }
-            if(mensajeError != ""){
+            if(!mensajeError.equals("")){
                 mensajeError = "Llene los siguientes campos obligatorios para la firma:\n\n"+mensajeError;
                 Toasty.error(getContext(),mensajeError).show();
                 return;
@@ -4412,11 +4796,7 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
 
                                 if (solicitudSeleccionada.size() > 0) {
                                     int indiceActual = -1;
-                                    if (visitasSolicitud.size() == 0) {
-                                        indiceActual = VariablesGlobales.getIndiceTipoVisita(visitasSolicitud, tipoVisitaActual);
-                                    } else {
-                                        indiceActual = VariablesGlobales.getIndiceTipoVisita(visitasSolicitud, tipoVisitaActual);
-                                    }
+                                    indiceActual = VariablesGlobales.getIndiceTipoVisita(visitasSolicitud, tipoVisitaActual);
                                     switch (x) {
                                         case 0:
                                             et.setText(VariablesGlobales.HoraToSecuencia(visitasSolicitud.get(indiceActual).getLun_a()));
@@ -4463,6 +4843,7 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                                 et.setBackground(d);
                                 final int finalX = x;
                                 String finalModalidad = modalidad;
+                                final String tipoVisitaActualFinal = tipoVisitaActual;
                                 et.setOnFocusChangeListener(new View.OnFocusChangeListener() {
                                     @Override
                                     public void onFocusChange(View v, boolean hasFocus) {
@@ -4492,6 +4873,7 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                                         int indiceZWE = VariablesGlobales.getIndiceTipoVisita(visitasSolicitud, "ZWE");
                                         int indiceZWJ = VariablesGlobales.getIndiceTipoVisita(visitasSolicitud, "ZWJ");
                                         int indiceZWP = VariablesGlobales.getIndiceTipoVisita(visitasSolicitud, "ZWP");
+                                        int indiceZPL = VariablesGlobales.getIndiceTipoVisita(visitasSolicitud, "ZPL");
 
                                         final int finalIndicePreventa = indicePreventa;
                                         final int finalIndiceEspecializada = indiceEspecializada;
@@ -4513,6 +4895,7 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                                         final int finalIndiceZWE = indiceZWE;
                                         final int finalIndiceZWJ = indiceZWJ;
                                         final int finalIndiceZWP = indiceZWP;
+                                        final int finalIndiceZPL = indiceZPL;
 
                                         if (!hasFocus) {
                                             int diaReparto = 0;
@@ -4521,7 +4904,7 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
 
                                             for (int x = 0; x < visitas_permitidas.size(); x++) {
                                                 int indice = VariablesGlobales.getIndiceTipoVisita(visitasSolicitud, visitas_permitidas.get(x));
-                                                if (indice != -1 && PreferenceManager.getDefaultSharedPreferences(getContext()).getString("W_CTE_TIPORUTA", "").equals(visitas_permitidas.get(x))) {
+                                                if (indice != -1 &&  tipoVisitaActualFinal.equals(visitas_permitidas.get(x)) /*PreferenceManager.getDefaultSharedPreferences(getContext()).getString("W_CTE_TIPORUTA", "").equals(visitas_permitidas.get(x))*/) {
                                                     visitaPreventa = visitasSolicitud.get(indice);
                                                     if (visitaPreventa.getKvgr4() != null)
                                                         diasParaReparto = Integer.valueOf(visitaPreventa.getKvgr4().replace("DA", ""));
@@ -4671,43 +5054,50 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                                                         copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_D");
                                                         if (copiar != null)
                                                             copiar.setText("");
+                                                        if (finalIndZWB >= 0 && visitasSolicitud.size() > 0) {
+                                                            visitasSolicitud.get(finalIndZWB).setValorDiaSegunIndice(6, "");
+                                                        }
 
-                                                        if (finalX == 0)//Preventa Lunes -> Digitales Miércoles
-                                                            copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_M");
-                                                        if (finalX == 1)//Preventa Martes -> Digitales Jueves
+                                                        if (finalX == 0)//Preventa Lunes -> Digitales Jueves
                                                             copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_J");
-                                                        if (finalX == 2)//Preventa Miércoles -> Digitales Viernes
+                                                        if (finalX == 1)//Preventa Martes -> Digitales Viernes
                                                             copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_V");
-                                                        if (finalX == 3)//Preventa Jueves -> Digitales Sábado
+                                                        if (finalX == 2)//Preventa Miércoles -> Digitales Sábado
                                                             copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_S");
-                                                        if (finalX == 4)//Preventa Viernes -> Digitales Lunes
+                                                        if (finalX == 3)//Preventa Jueves -> Digitales Lunes
                                                             copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_L");
-                                                        if (finalX == 5)//Preventa Sabado -> Digitales Martes
+                                                        if (finalX == 4)//Preventa Viernes -> Digitales Martes
                                                             copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_K");
+                                                        if (finalX == 5)//Preventa Sabado -> Digitales Miércoles
+                                                            copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_M");
                                                         if (copiar != null)
                                                             copiar.setText("1");
                                                         if (finalIndPreventa > 0 && finalIndZWB > 0 && visitasSolicitud.size() > 0) {
-                                                            int mifinal = (finalX + 2) > 6 ? 6 : (finalX + 2);
+                                                            int mifinal = -1;
+                                                            mifinal = (finalX + 3) % 6;
+                                                            if(mifinal >= 0)
                                                             visitasSolicitud.get(finalIndZWB).setValorDiaSegunIndice(mifinal, "0001");
                                                         }
                                                         int eldia = Solo1DiaAsignado(finalIndPreventa);
                                                         if (eldia >= 0) {
-                                                            if (eldia == 0)//Preventa Lunes -> Digitales Miércoles
-                                                                copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_M");
-                                                            if (eldia == 1)//Preventa Martes -> Digitales Jueves
+                                                            if (eldia == 0)//Preventa Lunes -> Digitales Jueves
                                                                 copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_J");
-                                                            if (eldia == 2)//Preventa Miércoles -> Digitales Viernes
+                                                            if (eldia == 1)//Preventa Martes -> Digitales Viernes
                                                                 copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_V");
-                                                            if (eldia == 3)//Preventa Jueves -> Digitales Sábado
+                                                            if (eldia == 2)//Preventa Miércoles -> Digitales Sábado
                                                                 copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_S");
-                                                            if (eldia == 4)//Preventa Viernes -> Digitales Lunes
+                                                            if (eldia == 3)//Preventa Jueves -> Digitales Lunes
                                                                 copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_L");
-                                                            if (eldia == 5)//Preventa Sabado -> Digitales Martes
+                                                            if (eldia == 4)//Preventa Viernes -> Digitales Martes
                                                                 copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_K");
+                                                            if (eldia == 5)//Preventa Sabado -> Digitales Miércoles
+                                                                copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_M");
                                                             if (copiar != null)
                                                                 copiar.setText("1");
                                                             if (finalIndPreventa > 0 && finalIndZWB > 0 && visitasSolicitud.size() > 0) {
-                                                                int mifinal = (finalX + 2) > 6 ? 6 : (finalX + 2);
+                                                                int mifinal = -1;
+                                                                mifinal = (eldia + 3) % 6;
+                                                                if(mifinal >= 0)
                                                                 visitasSolicitud.get(finalIndZWB).setValorDiaSegunIndice(mifinal, "0001");
                                                             }
                                                         }
@@ -4733,42 +5123,50 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                                                         copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_D");
                                                         if (copiar != null)
                                                             copiar.setText("");
-                                                        if (finalX == 0)//Preventa Lunes -> Digitales Miércoles
-                                                            copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_M");
-                                                        if (finalX == 1)//Preventa Martes -> Digitales Jueves
+                                                        if (finalIndZWB >= 0 && visitasSolicitud.size() > 0) {
+                                                            visitasSolicitud.get(finalIndZWB).setValorDiaSegunIndice(6, "");
+                                                        }
+
+                                                        if (finalX == 0)//Preventa Lunes -> Digitales Jueves
                                                             copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_J");
-                                                        if (finalX == 2)//Preventa Miércoles -> Digitales Viernes
+                                                        if (finalX == 1)//Preventa Martes -> Digitales Viernes
                                                             copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_V");
-                                                        if (finalX == 3)//Preventa Jueves -> Digitales Sábado
+                                                        if (finalX == 2)//Preventa Miércoles -> Digitales Sábado
                                                             copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_S");
-                                                        if (finalX == 4)//Preventa Viernes -> Digitales Lunes
+                                                        if (finalX == 3)//Preventa Jueves -> Digitales Lunes
                                                             copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_L");
-                                                        if (finalX == 5)//Preventa Sabado -> Digitales Martes
+                                                        if (finalX == 4)//Preventa Viernes -> Digitales Martes
                                                             copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_K");
+                                                        if (finalX == 5)//Preventa Sabado -> Digitales Miércoles
+                                                            copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_M");
                                                         if (copiar != null)
                                                             copiar.setText("");
                                                         if (finalIndPreventa > 0 && finalIndZWB > 0 && visitasSolicitud.size() > 0) {
-                                                            int mifinal = (finalX + 2) > 6 ? 6 : (finalX + 2);
+                                                            int mifinal = -1;
+                                                            mifinal = (finalX + 3) % 6;
+                                                            if(mifinal >= 0)
                                                             visitasSolicitud.get(finalIndZWB).setValorDiaSegunIndice(mifinal, "");
                                                         }
                                                         int eldia = Solo1DiaAsignado(finalIndPreventa);
                                                         if (eldia >= 0) {
-                                                            if (eldia == 0)//Preventa Lunes -> Digitales Miércoles
-                                                                copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_M");
-                                                            if (eldia == 1)//Preventa Martes -> Digitales Jueves
+                                                            if (eldia == 0)//Preventa Lunes -> Digitales Jueves
                                                                 copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_J");
-                                                            if (eldia == 2)//Preventa Miércoles -> Digitales Viernes
+                                                            if (eldia == 1)//Preventa Martes -> Digitales Viernes
                                                                 copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_V");
-                                                            if (eldia == 3)//Preventa Jueves -> Digitales Sábado
+                                                            if (eldia == 2)//Preventa Miércoles -> Digitales Sábado
                                                                 copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_S");
-                                                            if (eldia == 4)//Preventa Viernes -> Digitales Lunes
+                                                            if (eldia == 3)//Preventa Jueves -> Digitales Lunes
                                                                 copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_L");
-                                                            if (eldia == 5)//Preventa Sabado -> Digitales Martes
+                                                            if (eldia == 4)//Preventa Viernes -> Digitales Martes
                                                                 copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_K");
+                                                            if (eldia == 5)//Preventa Sabado -> Digitales Miércoles
+                                                                copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_M");
                                                             if (copiar != null)
                                                                 copiar.setText("1");
                                                             if (finalIndPreventa > 0 && finalIndZWB > 0 && visitasSolicitud.size() > 0) {
-                                                                int mifinal = (finalX + 2) > 6 ? 6 : (finalX + 2);
+                                                                int mifinal = -1;
+                                                                mifinal = (eldia + 3) % 6;
+                                                                if(mifinal >= 0)
                                                                 visitasSolicitud.get(finalIndZWB).setValorDiaSegunIndice(mifinal, "0001");
                                                             }
                                                         }
@@ -4799,42 +5197,50 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                                                     copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_D");
                                                     if (copiar != null)
                                                         copiar.setText("");
+                                                    if (finalIndZWE >= 0 && visitasSolicitud.size() > 0) {
+                                                        visitasSolicitud.get(finalIndZWE).setValorDiaSegunIndice(6, "");
+                                                    }
 
-                                                    if (finalX == 0)//Preventa Lunes -> Digitales Miércoles
-                                                        copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_M");
-                                                    if (finalX == 1)//Preventa Martes -> Digitales Jueves
+                                                    if (finalX == 0)//Preventa Lunes -> Digitales Jueves
                                                         copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_J");
-                                                    if (finalX == 2)//Preventa Miércoles -> Digitales Viernes
+                                                    if (finalX == 1)//Preventa Martes -> Digitales Viernes
                                                         copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_V");
-                                                    if (finalX == 3)//Preventa Jueves -> Digitales Sábado
+                                                    if (finalX == 2)//Preventa Miércoles -> Digitales Sábado
                                                         copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_S");
-                                                    if (finalX == 4)//Preventa Viernes -> Digitales Lunes
-                                                        copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_L");
-                                                    if (finalX == 5)//Preventa Sabado -> Digitales Martes
-                                                        copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_K");
+                                                    if (finalX == 3)//Preventa Jueves -> Digitales Lunes
+                                                        copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_L");
+                                                    if (finalX == 4)//Preventa Viernes -> Digitales Martes
+                                                        copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_K");
+                                                    if (finalX == 5)//Preventa Sabado -> Digitales Miércoles
+                                                        copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_M");
                                                     if (copiar != null)
                                                         copiar.setText("1");
                                                     if (finalIndPreventa > 0 && finalIndZWE > 0 && visitasSolicitud.size() > 0) {
-                                                        visitasSolicitud.get(finalIndZWE).setValorDiaSegunIndice(finalX + 2, "0001");
+                                                        int mifinal = -1;
+                                                        mifinal = (finalX + 3) % 6;
+                                                        if(mifinal >= 0)
+                                                        visitasSolicitud.get(finalIndZWE).setValorDiaSegunIndice(mifinal, "0001");
                                                     }
                                                     int eldia = Solo1DiaAsignado(finalIndPreventa);
                                                     if (eldia >= 0) {
-                                                        if (eldia == 0)//Preventa Lunes -> Digitales Miércoles
-                                                            copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_M");
-                                                        if (eldia == 1)//Preventa Martes -> Digitales Jueves
+                                                        if (eldia == 0)//Preventa Lunes -> Digitales Jueves
                                                             copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_J");
-                                                        if (eldia == 2)//Preventa Miércoles -> Digitales Viernes
+                                                        if (eldia == 1)//Preventa Martes -> Digitales Viernes
                                                             copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_V");
-                                                        if (eldia == 3)//Preventa Jueves -> Digitales Sábado
+                                                        if (eldia == 2)//Preventa Miércoles -> Digitales Sábado
                                                             copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_S");
-                                                        if (eldia == 4)//Preventa Viernes -> Digitales Lunes
-                                                            copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_L");
-                                                        if (eldia == 5)//Preventa Sabado -> Digitales Martes
-                                                            copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_K");
+                                                        if (eldia == 3)//Preventa Jueves -> Digitales Lunes
+                                                            copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_L");
+                                                        if (eldia == 4)//Preventa Viernes -> Digitales Martes
+                                                            copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_K");
+                                                        if (eldia == 5)//Preventa Sabado -> Digitales Miércoles
+                                                            copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_M");
                                                         if (copiar != null)
                                                             copiar.setText("1");
                                                         if (finalIndPreventa > 0 && finalIndZWE > 0 && visitasSolicitud.size() > 0) {
-                                                            int mifinal = (finalX + 2) > 6 ? 6 : (finalX + 2);
+                                                            int mifinal = -1;
+                                                            mifinal = (eldia + 3) % 6;
+                                                            if(mifinal >= 0)
                                                             visitasSolicitud.get(finalIndZWE).setValorDiaSegunIndice(mifinal, "0001");
                                                         }
                                                     }
@@ -4859,42 +5265,50 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                                                     copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_D");
                                                     if (copiar != null)
                                                         copiar.setText("");
-                                                    if (finalX == 0)//Preventa Lunes -> Digitales Miércoles
-                                                        copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_M");
-                                                    if (finalX == 1)//Preventa Martes -> Digitales Jueves
+                                                    if (finalIndZWE >= 0 && visitasSolicitud.size() > 0) {
+                                                        visitasSolicitud.get(finalIndZWE).setValorDiaSegunIndice(6, "");
+                                                    }
+
+                                                    if (finalX == 0)//Preventa Lunes -> Digitales Jueves
                                                         copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_J");
-                                                    if (finalX == 2)//Preventa Miércoles -> Digitales Viernes
+                                                    if (finalX == 1)//Preventa Martes -> Digitales Viernes
                                                         copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_V");
-                                                    if (finalX == 3)//Preventa Jueves -> Digitales Sábado
+                                                    if (finalX == 2)//Preventa Miércoles -> Digitales Sábado
                                                         copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_S");
-                                                    if (finalX == 4)//Preventa Viernes -> Digitales Lunes
-                                                        copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_L");
-                                                    if (finalX == 5)//Preventa Sabado -> Digitales Martes
-                                                        copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_K");
+                                                    if (finalX == 3)//Preventa Jueves -> Digitales Lunes
+                                                        copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_L");
+                                                    if (finalX == 4)//Preventa Viernes -> Digitales Martes
+                                                        copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_K");
+                                                    if (finalX == 5)//Preventa Sabado -> Digitales Miércoles
+                                                        copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_M");
                                                     if (copiar != null)
                                                         copiar.setText("");
                                                     if (finalIndPreventa > 0 && finalIndZWE > 0 && visitasSolicitud.size() > 0) {
-                                                        int mifinal = (finalX + 2) > 6 ? 6 : (finalX + 2);
+                                                        int mifinal = -1;
+                                                        mifinal = (finalX + 3) % 6;
+                                                        if(mifinal >= 0)
                                                         visitasSolicitud.get(finalIndZWE).setValorDiaSegunIndice(mifinal, "");
                                                     }
                                                     int eldia = Solo1DiaAsignado(finalIndPreventa);
                                                     if (eldia >= 0) {
-                                                        if (eldia == 0)//Preventa Lunes -> Digitales Miércoles
-                                                            copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_M");
-                                                        if (eldia == 1)//Preventa Martes -> Digitales Jueves
+                                                        if (eldia == 0)//Preventa Lunes -> Digitales Jueves
                                                             copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_J");
-                                                        if (eldia == 2)//Preventa Miércoles -> Digitales Viernes
+                                                        if (eldia == 1)//Preventa Martes -> Digitales Viernes
                                                             copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_V");
-                                                        if (eldia == 3)//Preventa Jueves -> Digitales Sábado
+                                                        if (eldia == 2)//Preventa Miércoles -> Digitales Sábado
                                                             copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_S");
-                                                        if (eldia == 4)//Preventa Viernes -> Digitales Lunes
-                                                            copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_L");
-                                                        if (eldia == 5)//Preventa Sabado -> Digitales Martes
-                                                            copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWB_K");
+                                                        if (eldia == 3)//Preventa Jueves -> Digitales Lunes
+                                                            copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_L");
+                                                        if (eldia == 4)//Preventa Viernes -> Digitales Martes
+                                                            copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_K");
+                                                        if (eldia == 5)//Preventa Sabado -> Digitales Miércoles
+                                                            copiar = (TextInputEditText) mapeoCamposDinamicos.get("ZWE_M");
                                                         if (copiar != null)
                                                             copiar.setText("1");
                                                         if (finalIndPreventa > 0 && finalIndZWE > 0 && visitasSolicitud.size() > 0) {
-                                                            int mifinal = (finalX + 2) > 6 ? 6 : (finalX + 2);
+                                                            int mifinal = -1;
+                                                            mifinal = (eldia + 3) % 6;
+                                                            if(mifinal >= 0)
                                                             visitasSolicitud.get(finalIndZWE).setValorDiaSegunIndice(mifinal, "0001");
                                                         }
                                                     }
@@ -6764,7 +7178,7 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
             case "Z001":
                 Spinner gec = (Spinner)mapeoCamposDinamicos.get("W_CTE-KLABC");
                 if(gec != null)
-                    filtroxPais = " AND kvgr3 = '"+((OpcionSpinner)gec.getSelectedItem()).getId().trim()+"'";
+                    filtroxPais = " AND trim(kvgr3) = '"+((OpcionSpinner)gec.getSelectedItem()).getId().trim()+"'";
                 Spinner bzirk_sel = (Spinner)mapeoCamposDinamicos.get("W_CTE-BZIRK");
                 if(bzirk_sel != null)
                     filtroxPais += " AND bzirk = '"+((OpcionSpinner)bzirk_sel.getSelectedItem()).getId().trim()+"'";
@@ -6875,10 +7289,11 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                 MaskedEditText comentariosAuto = ((MaskedEditText)mapeoCamposDinamicos.get("W_CTE-COMENTARIOS"));
                 if( reparto ){
                     Spinner vwerk = ((Spinner)mapeoCamposDinamicos.get("W_CTE-VWERK"));
+                    seleccionado.setRuta(((OpcionSpinner)ruta_reparto.getSelectedItem()).getId().toString().trim());
                     if(vwerk != null) {
                         vwerk.setSelection(VariablesGlobales.getIndex(vwerk, mDBHelper.centroSuministroSegunRutaReparto(seleccionado.getRuta())));
                     }
-                    seleccionado.setRuta(((OpcionSpinner)ruta_reparto.getSelectedItem()).getId().toString().trim());
+
                     ((Spinner)mapeoCamposDinamicos.get("W_CTE-LZONE")).setSelection(VariablesGlobales.getIndex(((Spinner)mapeoCamposDinamicos.get("W_CTE-LZONE")),seleccionado.getRuta()));
 
                     String condicionExpedicion = mDBHelper.CondicionExpedicionSegunRutaReparto(PreferenceManager.getDefaultSharedPreferences(SolicitudModificacionActivity.this).getString("W_CTE_VKORG",""), seleccionado.getRuta());
@@ -6941,7 +7356,7 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                     }
                 }
 
-                //seleccionado.setRuta(PreferenceManager.getDefaultSharedPreferences(SolicitudActivity.this).getString("W_CTE_RUTAHH",""));
+                //seleccionado.setRuta(PreferenceManager.getDefaultSharedPreferences(SolicitudModificacionActivity.this).getString("W_CTE_RUTAHH",""));
                 seleccionado.setKvgr4(kvgr4Spinner.getSelectedItem().toString().trim());
                 seleccionado.setF_ini(f_iniEditText.getText().toString());
                 seleccionado.setF_fin(f_finEditText.getText().toString());
@@ -7030,7 +7445,7 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
             if(!esReparto && !vp.getVptyp().equals("ZRM") && !vp.getVptyp().equals("ZDY")){
                 Spinner metodo = ((Spinner)mapeoCamposDinamicos.get("W_CTE-KVGR5"));
                 String rutaReparto = mDBHelper.RutaRepartoAsociada(((OpcionSpinner)metodo.getSelectedItem()).getId(), vp.getVptyp());
-                if(rutaReparto.equals("ZAT")){//Autoventa no ocupa recalcular su reparto
+                if(/*rutaReparto.equals("ZAT")*/ rutaReparto.equals(vp.getVptyp())){//Autoventa no ocupa recalcular su reparto
                     return;
                 }
                 for (int x = 0; x < visitasSolicitud.size(); x++) {
@@ -7760,13 +8175,11 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                     SolicitudModificacionActivity.this.finish();
                     //Bundle par = new Bundle();
                     //par.putString("tipo_solicitud",tipoSolicitud);
-                    //SolicitudActivity.this.startActivity(sol);
-
+                    //SolicitudModificacionActivity.this.startActivity(sol);
                 }
             } catch (Exception e) {
                 Toasty.error(getApplicationContext(), "Error Insertando Solicitud."+e.getMessage(), Toast.LENGTH_LONG).show();
             }
-
         }
     }
 
@@ -7938,12 +8351,12 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                                         atCorreo.setSelection(VariablesGlobales.getIndex(atCorreo, "Otros"));
                                     }
                                 }
-                                if (verificarCorreo != null  && !cliente.get(0).getAsJsonObject().get(listaFinal.get(i)).getAsString().trim().equals("") && (!verificarCorreo.getTag().toString().equals("Obligatorio") || (verificarCorreo.getTag().toString().equals("Obligatorio") && mDBHelper.CorreoValidadoUltimamente(correo_original.toUpperCase())))) {
+                                if (verificarCorreo != null  && !cliente.get(0).getAsJsonObject().get(listaFinal.get(i)).getAsString().trim().equals("") && (verificarCorreo.getTag() == null || (!verificarCorreo.getTag().toString().equals("Obligatorio") || (verificarCorreo.getTag().toString().equals("Obligatorio") && mDBHelper.CorreoValidadoUltimamente(correo_original.toUpperCase()))))) {
                                     verificarCorreo.setBackgroundTintList(ColorStateList.valueOf(context.getResources().getColor(R.color.aprobados, null)));
                                 }
                             }
                         }
-                        if(verificarCelular != null && listaFinal.get(i).contains("TEL") && (!cliente.get(0).getAsJsonObject().get(listaFinal.get(i)).getAsString().trim().equals("") || solicitudSeleccionada.size()>0)  && !verificarCelular.getTag().toString().equals("Obligatorio")){
+                        if(verificarCelular != null && listaFinal.get(i).contains("TEL") && (!cliente.get(0).getAsJsonObject().get(listaFinal.get(i)).getAsString().trim().equals("") || solicitudSeleccionada.size()>0)  && (verificarCelular.getTag() == null || !verificarCelular.getTag().toString().equals("Obligatorio") )){
                             verificarCelular.setBackgroundTintList(ColorStateList.valueOf(context.getResources().getColor(R.color.aprobados, null)));
                         }
                         if (listaFinal.get(i).equals("W_CTE-STREET") && VariablesGlobales.getSociedad().equals("F428")) {
@@ -8081,11 +8494,8 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                             if (contacto.getGbdat().trim().replace("0", "").length() == 0)
                                 contacto.setGbdat("");
                             contactosSolicitud.add(contacto);
-                            try {
-                                contactosSolicitud_old.add((Contacto) contacto.clone());
-                            } catch (CloneNotSupportedException e) {
-                                e.printStackTrace();
-                            }
+                            contactosSolicitud_old.add(contacto.copy());
+
                         }
                         if (contactosSolicitud != null) {
                             tb_contactos.setDataAdapter(new ContactoTableAdapter(context, contactosSolicitud));
@@ -8106,11 +8516,8 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                                 }
                             }
                             impuestosSolicitud.add(impuesto);
-                            try {
-                                impuestosSolicitud_old.add((Impuesto) impuesto.clone());
-                            } catch (CloneNotSupportedException e) {
-                                e.printStackTrace();
-                            }
+                            impuestosSolicitud_old.add(impuesto.copy());
+
                         }
                         if (impuestosSolicitud != null) {
                             tb_impuestos.setDataAdapter(new ImpuestoTableAdapter(context, impuestosSolicitud));
@@ -8123,11 +8530,7 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                         for (int x = 0; x < interlocutores.size(); x++) {
                             interlocutor = gson.fromJson(interlocutores.get(x), Interlocutor.class);
                             interlocutoresSolicitud.add(interlocutor);
-                            try {
-                                interlocutoresSolicitud_old.add((Interlocutor) interlocutor.clone());
-                            } catch (CloneNotSupportedException e) {
-                                e.printStackTrace();
-                            }
+                            interlocutoresSolicitud_old.add(interlocutor.copy());
                         }
                         if (interlocutoresSolicitud != null) {
                             tb_interlocutores.setDataAdapter(new InterlocutorTableAdapter(context, interlocutoresSolicitud));
@@ -8140,11 +8543,7 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                         for (int x = 0; x < bancos.size(); x++) {
                             banco = gson.fromJson(bancos.get(x), Banco.class);
                             bancosSolicitud.add(banco);
-                            try {
-                                bancosSolicitud_old.add((Banco) banco.clone());
-                            } catch (CloneNotSupportedException e) {
-                                e.printStackTrace();
-                            }
+                            bancosSolicitud_old.add((Banco) banco.copy());
                         }
                         if (bancosSolicitud != null) {
                             tb_bancos.setDataAdapter(new BancoTableAdapter(context, bancosSolicitud));
@@ -8328,7 +8727,7 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                 /*if (cliente.get(0).getAsJsonObject().get("W_CTE-PSON3").getAsString().equals("")) {
                     mensajeCadena += " CLUSTER GVC, ";
                 }*/
-            if (mensajeCadena != "") {
+            if (!mensajeCadena.equals("")) {
                 mensajeCadena = "La cadena seleccionada no tiene el valor para el campo " + mensajeCadena;
                 Toasty.warning(context, mensajeCadena).show();
                 return;
@@ -8456,11 +8855,7 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                     visita.setF_fin("");
 
                 visitasSolicitud.add(visita);
-                try {
-                    visitasSolicitud_old.add((Visitas) visita.clone());
-                } catch (CloneNotSupportedException e) {
-                    e.printStackTrace();
-                }
+                visitasSolicitud_old.add(visita.copy());
                 //Visitas dinamicas pruebas
                 //Al menos 1 dia de visita
                 String vptyp = visitas.get(x).getAsJsonObject().get("W_CTE-VPTYP").getAsString();
@@ -9621,6 +10016,7 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                         cedulaValidada = true;
                         break;
                 }
+                break;
             case "F428"://Colombia
                 if (texto.getText().toString().trim().length() < 4) {
                     cedulaValidada = false;
@@ -10089,6 +10485,7 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
                         cedulaValidada = true;
                         break;
                 }
+                break;
             case "F428"://Colombia
                 if (texto.toString().trim().length() < 4) {
                     cedulaValidada = false;
@@ -10262,7 +10659,7 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
         } catch (Exception exc) {
             mensajeHorarios += "Revise los horarios digitados, valor inválido.";
         }
-        if (mensajeHorarios != "") {
+        if (!mensajeHorarios.equals("")) {
             return mensajeHorarios;
         }
         return "";
@@ -10355,21 +10752,28 @@ public class SolicitudModificacionActivity extends AppCompatActivity {
     public final static boolean isValidPhoneNumber(String v, String bukrs, Context context) {
         boolean retorno = false;
         String codigoPais = "";
-        switch(bukrs){
+        switch(bukrs) {
             case "F443":
                 codigoPais = "+506";
+                break;
             case "F445":
                 codigoPais = "+505";
+                break;
             case "F446":
                 codigoPais = "+52";
+                break;
             case "F451":
                 codigoPais = "+507";
+                break;
             case "1657":
                 codigoPais = "+52";
+                break;
             case "1658":
                 codigoPais = "+52";
+                break;
             case "1661":
                 codigoPais = "+598";
+                break;
             case "Z001":
                 codigoPais = "+598";
                 break;

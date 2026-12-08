@@ -2,7 +2,7 @@ package proyecto.app.clientesabc.modelos;
 
 import com.google.gson.annotations.SerializedName;
 
-public class Interlocutor implements Cloneable{
+public class Interlocutor{
     private String id_interlocutor;
     private String id_formulario;
     private String id_solicitud;
@@ -28,9 +28,18 @@ public class Interlocutor implements Cloneable{
     public Interlocutor() {
     }
 
-    @Override
-    public Object clone() throws CloneNotSupportedException {
-        return super.clone();
+    public Interlocutor copy() {
+        Interlocutor copia = new Interlocutor();
+
+        copia.id_interlocutor = this.id_interlocutor;
+        copia.id_formulario = this.id_formulario;
+        copia.id_solicitud = this.id_solicitud;
+        copia.parvw = this.parvw;
+        copia.vtext = this.vtext;
+        copia.kunn2 = this.kunn2;
+        copia.name1 = this.name1;
+
+        return copia;
     }
 
     private String getId_interlocutor() {
